@@ -12,6 +12,10 @@ struct SidebarView: View {
     // @Bindable lets this view use $store.something for controls that change
     // the store (here, the list's selection).
     @Bindable var store: FidoStore
+    
+    @State private var threadToRename: ThreadSummary?
+    @State private var renaming = false
+    @State private var newTitle = ""
 
     @State private var threadToDelete: ThreadSummary?
     @State private var confirmingDelete = false
@@ -20,11 +24,21 @@ struct SidebarView: View {
         List(store.threads, selection: $store.selectedThreadID) { thread in
             Text(thread.displayTitle)
                 .contextMenu {
+                    Button("Rename", systemImage: "pencil") {
+                        threadToRename = thread
+                        renaming = true
+                        newTitle = thread.title
+                    }
                     Button("Delete", systemImage: "trash", role: .destructive) {
                         threadToDelete = thread
                         confirmingDelete = true
                     }
                 }
+        }
+        .alert("Rename thread", isPresented: $renaming, presenting: threadToRename) { thread in
+            TextField("Title", text: $newTitle)
+            Button("Rename") { Task { await store.renameThread(thread.id, title: newTitle) } }
+            Button("Cancel", role: .cancel) { }
         }
         .confirmationDialog(
             "Delete \(threadToDelete?.displayTitle ?? "this thread")?",

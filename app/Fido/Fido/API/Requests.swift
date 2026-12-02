@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// Body of `POST /threads/{id}/messages`.
+/// Body of `POST /threads/{thread_id}/messages`.
 struct PromptRequest: Encodable {
     let model: String
     let prompt: String
@@ -16,4 +16,9 @@ struct PromptRequest: Encodable {
 /// Response from `POST /threads`.
 struct NewThreadResponse: Decodable {
     let id: String
+}
+
+/// Body of `PATCH /threads/{thread_id}`
+struct ThreadPatch: Encodable {
+    let title: String
 }

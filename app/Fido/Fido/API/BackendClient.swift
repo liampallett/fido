@@ -46,9 +46,24 @@ struct BackendClient {
         return try makeDecoder().decode(NewThreadResponse.self, from: data).id
     }
     
+    /// Renames a thread from a given ID.
+    func renameThread(threadID: String, title: String) async throws {
+        var request = URLRequest(url: url("threads/\(threadID)"))
+        
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(ThreadPatch(title: title))
+        
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+    }
+    
     /// Delete a thread from a given ID.
     func deleteThread(threadID: String) async throws {
         var request = URLRequest(url: url("threads/\(threadID)"))
+        
         request.httpMethod = "DELETE"
         let (_, response) = try await URLSession.shared.data(for: request)
         

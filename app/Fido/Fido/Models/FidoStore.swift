@@ -73,6 +73,19 @@ final class FidoStore {
         }
     }
     
+    /// Renames a thread with a given threadID and new title
+    func renameThread(_ threadID: String, title: String) async {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        
+        do {
+            try await client.renameThread(threadID: threadID, title: title)
+            setLocalTitle(threadID, to: title)
+        } catch {
+            print("[Fido] renaming thread failed:", error)
+        }
+    }
+    
     /// Deletes a thread with given threadID
     func deleteThread(_ threadID: String) async {
         do {
@@ -111,7 +124,7 @@ final class FidoStore {
         do {
             for try await event in client.sendPrompt(prompt, to: threadID) {
                 if case .title(let title) = event {
-                    renameThread(threadID, to: title)
+                    setLocalTitle(threadID, to: title)
                     continue
                 }
                 if selectedThreadID != threadID { stillShowing = false }
@@ -143,7 +156,7 @@ final class FidoStore {
         }
     }
 
-    private func renameThread(_ threadID: String, to title: String) {
+    private func setLocalTitle(_ threadID: String, to title: String) {
         if let index = threads.firstIndex(where: { $0.id == threadID }) {
             threads[index].title = title
         }
