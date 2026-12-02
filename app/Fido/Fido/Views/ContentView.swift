@@ -8,11 +8,11 @@
 import SwiftUI
 
 struct ContentView: View {
-    // Thread/Messages
-    @State private var threads: [ChatThread] = []
+    // Threads
+    @State private var threads: [ThreadSummary] = []
     @State private var selectedThreadID: String?
-    @State private var selectedThreadMessageHistory: [Message] = []
-    @State private var replyDraft = ""
+    @State private var messages: [Message] = []
+    @State private var draft = ""
     
     // Model
     @State private var models: [String] = []
@@ -52,12 +52,12 @@ struct ContentView: View {
                 } detail: {
                     if selectedThreadID != nil {
                         VStack(spacing: 0) {
-                            MessageListView(messages: selectedThreadMessageHistory)
+                            ThreadView(messages: messages)
                             HStack {
-                                TextField("Reply", text: $replyDraft)
+                                TextField("Message Fido", text: $draft)
                                     .onSubmit { Task { await send() } }
                                 Button("Send") { Task { await send() } }
-                                    .disabled(replyDraft.isEmpty)
+                                    .disabled(draft.isEmpty)
                             }
                             HStack {
                                 Spacer()
@@ -68,7 +68,7 @@ struct ContentView: View {
                                         }
                                     }
                                     .pickerStyle(.inline)
-                                    .labelsHidden()          // otherwise "Pet" appears as a heading inside the menu
+                                    .labelsHidden()          // otherwise "Model" appears as a heading inside the menu
                                 } label: {
                                     Text(selectedModel)
                                 }
@@ -87,7 +87,7 @@ struct ContentView: View {
         }
         .task(id: selectedThreadID) {
             guard let selectedThreadID else {
-                selectedThreadMessageHistory = []
+                messages = []
                 return
             }
             
@@ -96,8 +96,7 @@ struct ContentView: View {
                 let (data, _) = try await URLSession.shared.data(from: url)
                 let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
-                selectedThreadMessageHistory = try decoder.decode([Message].self, from: data)
-                print(selectedThreadMessageHistory)
+                messages = try decoder.decode([Message].self, from: data)
             } catch {
                 print("Failed:", error)
             }
@@ -131,12 +130,12 @@ struct ContentView: View {
     func send() async {
         let decoder = JSONDecoder()
         
-        guard let selectedThreadID, !replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard let selectedThreadID, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return
         }
         
-        selectedThreadMessageHistory.append(Message(role: "user", content: replyDraft, toolName: nil))
-        selectedThreadMessageHistory.append(Message(role: "assistant", content: "", toolName: nil))
+        messages.append(Message(role: "user", content: draft, toolName: nil))
+        messages.append(Message(role: "assistant", content: "", toolName: nil))
         
         do {
             var request = URLRequest(url: URL(string: "http://127.0.0.1:8000/threads/\(selectedThreadID)/messages")!)
@@ -145,23 +144,23 @@ struct ContentView: View {
             
             let encoder = JSONEncoder()
             encoder.keyEncodingStrategy = .convertToSnakeCase
-            request.httpBody = try encoder.encode(PromptRequest(model: selectedModel, prompt: replyDraft))
+            request.httpBody = try encoder.encode(PromptRequest(model: selectedModel, prompt: draft))
             
-            replyDraft = ""
+            draft = ""
             
             let (bytes, _) = try await URLSession.shared.bytes(for: request)
             for try await line in bytes.lines {
-                let event = try decoder.decode(ChatEvent.self, from: Data(line.utf8))
+                let event = try decoder.decode(StreamEvent.self, from: Data(line.utf8))
                 switch event{
                 case .content(let text):
-                    selectedThreadMessageHistory[selectedThreadMessageHistory.count - 1].content += text
+                    messages[messages.count - 1].content += text
                 case .thinking(let thinkingText):
-                    selectedThreadMessageHistory[selectedThreadMessageHistory.count - 1].thinking += thinkingText
+                    messages[messages.count - 1].thinking += thinkingText
                 case .toolCall(let toolCall):
-                    selectedThreadMessageHistory[selectedThreadMessageHistory.count - 1].toolCalls.append(toolCall)
+                    messages[messages.count - 1].toolCalls.append(toolCall)
                 case .toolResult(let toolResult):
-                    selectedThreadMessageHistory.append(Message(role: "tool", content: toolResult.result, toolName: toolResult.name))
-                    selectedThreadMessageHistory.append(Message(role: "assistant", content: "", toolName: nil))
+                    messages.append(Message(role: "tool", content: toolResult.result, toolName: toolResult.name))
+                    messages.append(Message(role: "assistant", content: "", toolName: nil))
                 case .title(let newTitle):
                     if let index = threads.firstIndex(where: { $0.id == selectedThreadID }) {
                         threads[index].title = newTitle
@@ -170,7 +169,7 @@ struct ContentView: View {
                     break
                 }
             }
-            print(selectedThreadMessageHistory.map { "\($0.role): \($0.content)" })
+            print(messages.map { "\($0.role): \($0.content)" })
         } catch {
             print("[Fido] send failed:", error)
         }
@@ -181,7 +180,7 @@ struct ContentView: View {
         let (data, _) = try await URLSession.shared.data(from: url)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        threads = try decoder.decode([ChatThread].self, from: data)
+        threads = try decoder.decode([ThreadSummary].self, from: data)
     }
     
     func newThread() async {
@@ -198,6 +197,13 @@ struct ContentView: View {
     }
 }
 
+
+/// Whether the backend has answered `/health` yet. Only `ContentView` uses it.
+enum ConnectionState {
+    case checking
+    case connected
+    case unreachable
+}
 
 #Preview {
     ContentView()

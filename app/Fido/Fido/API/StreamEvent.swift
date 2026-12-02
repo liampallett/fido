@@ -1,5 +1,5 @@
 //
-//  ChatEvent.swift
+//  StreamEvent.swift
 //  Fido
 //
 //  Created by Liam Pallett on 2026-11-23.
@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct ToolCall: Decodable{
+struct ToolCall: Decodable {
     let id: String?
     let name: String
 }
@@ -19,7 +19,8 @@ struct ToolResult: Decodable {
     let success: Bool
 }
 
-enum ChatEvent: Decodable {
+/// One line of the NDJSON stream the backend sends while a turn runs.
+enum StreamEvent: Decodable {
     case thinking(String)
     case content(String)
     case title(String)

@@ -1,5 +1,5 @@
 //
-//  MessageListView.swift
+//  ThreadView.swift
 //  Fido
 //
 //  Created by Liam Pallett on 2026-11-23.
@@ -9,7 +9,8 @@ import Foundation
 import SwiftUI
 import Textual
 
-struct MessageListView: View {
+/// The selected thread's turns: prompt, activity block, reply.
+struct ThreadView: View {
     let messages: [Message]
     
     var body: some View {
