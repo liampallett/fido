@@ -54,10 +54,31 @@ The app UI is ink and cream. Mustard is a highlight, not a theme colour, which i
 
 ## Type
 
-The wordmark serif is still to be decided. App UI text uses SF Pro, the system font.
+**Fraunces** for everything: the wordmark, headings, replies and the UI. It's free under the SIL Open Font License, so it can be bundled in the app (ship the licence file with it). Get it from Google Fonts as the variable font, which includes the weight, optical size (`opsz`) and `WONK` axes.
+
+- Keep optical sizing automatic, so small text gets sturdier letterforms and large text gets sharper ones.
+- Turn `WONK` on (1) for the wordmark and headings only, where its quirky letters give character. Leave it off for body text and UI.
+- Use real bold from the weight axis, never a faked bold.
+- Code stays in SF Mono.
+
+| Use | Size | Notes |
+| --- | --- | --- |
+| Wordmark (sidebar) | 26 | `WONK` 1 |
+| Reply heading | 28 | `WONK` 1, regular weight |
+| Body, messages, input | 17 | Line height 1.55 |
+| Sidebar threads, window title | 15 | |
+| Status line ("Thought for 12s") | 14 | Italic, muted |
+| Section labels | 12 | Uppercase, letter-spacing 0.06em, muted |
+| Inline code | 15 | SF Mono |
 
 ## In the app
 
 - `FidoMark` in `Assets.xcassets` is the line mark as a vector template image. In SwiftUI it takes the foreground colour: `Image("FidoMark").foregroundStyle(Color("FidoInk"))`.
 - `Color("FidoMustard")`, `Color("FidoInk")` and `Color("FidoCream")` are the brand colours.
-- The app icon is generated from `brand/fido-icon.svg` on Apple's macOS icon grid: a 1024px canvas with the tile inset 100px. The 16px and 32px sizes use the heavier small variant.
+- The app icon is `app/Fido/Fido/AppIcon.icon`, an Icon Composer file built from `brand/icon-composer/fido-lines.svg`. Xcode generates every size and appearance from it, plus fallback icons for older macOS. To edit it, open the file in Icon Composer (Xcode → Open Developer Tool → Icon Composer).
+
+| Appearance | Background | Lines |
+| --- | --- | --- |
+| Default | Mustard `#EDCD5F` | Ink `#111110` |
+| Dark | Ink `#111110` | Cream `#F2ECDF` |
+| Mono (Clear and Tinted) | Set by the system | White |
