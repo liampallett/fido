@@ -26,7 +26,7 @@ well, noted where they do; do that alongside the feature rather than later.
 
 - [x] **Thread renaming and deletion.** App only, since `PATCH` and
       `DELETE /threads/{id}` already exist.
-- [ ] **New threads like Claude's.** ⌘N opens a blank new thread, but it
+- [x] **New threads like Claude's.** ⌘N opens a blank new thread, but it
       isn't created on the backend (or shown in the sidebar) until the first
       prompt is sent. Pressing ⌘N again while it's still empty just goes back
       to it, so empty "New thread" rows never pile up.
