@@ -31,13 +31,15 @@ struct ContentView: View {
                 NavigationSplitView {
                     SidebarView(store: store)
                 } detail: {
-                    if store.selectedThreadID != nil {
-                        VStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        if store.messages.isEmpty {
+                            Spacer()
+                            Text("Message Fido to start a thread.")
+                            Spacer()
+                        } else {
                             ThreadView(messages: store.messages)
-                            ComposerView(store: store)
                         }
-                    } else {
-                        Text("Pick a thread")
+                        ComposerView(store: store)
                     }
                 }
             }

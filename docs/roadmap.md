@@ -24,7 +24,7 @@ Prompts now go to `POST /threads/{id}/messages`, the app is split into `API/`,
 Roughly ordered by dependencies. Most of these need a small backend change as
 well, noted where they do; do that alongside the feature rather than later.
 
-- [ ] **Thread renaming and deletion.** App only, since `PATCH` and
+- [x] **Thread renaming and deletion.** App only, since `PATCH` and
       `DELETE /threads/{id}` already exist.
 - [ ] **New threads like Claude's.** ⌘N opens a blank new thread, but it
       isn't created on the backend (or shown in the sidebar) until the first

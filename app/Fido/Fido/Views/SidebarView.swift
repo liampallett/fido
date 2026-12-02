@@ -54,7 +54,7 @@ struct SidebarView: View {
         }
         .toolbar {
             Button {
-                Task { await store.newThread() }
+                store.newThread()
             } label: {
                 Label("New thread", systemImage: "square.and.pencil")
             }

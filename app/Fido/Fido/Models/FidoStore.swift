@@ -24,6 +24,10 @@ final class FidoStore {
     var threads: [ThreadSummary] = []
     var selectedThreadID: String?
     var messages: [Message] = []  // the selected thread's
+    /// The thread whose reply is streaming into `messages` right now, if any.
+    /// `loadMessages()` skips it (so selecting a brand-new thread mid-stream
+    /// doesn't wipe the reply) and clears it when the user switches away.
+    private var liveThreadID: String?
 
     // Composer
     var draft = ""
@@ -49,12 +53,17 @@ final class FidoStore {
         }
     }
 
-    /// Loads the selected thread's messages, or clears them if none is selected.
+    /// Loads the selected thread's messages, or clears them if none is selected
+    /// (a new thread). Leaves `messages` alone if the selected thread's reply
+    /// is streaming into it right now.
     func loadMessages() async {
         guard let selectedThreadID else {
             messages = []
+            liveThreadID = nil
             return
         }
+        if selectedThreadID == liveThreadID { return }
+        liveThreadID = nil
         do {
             messages = try await client.messages(threadID: selectedThreadID)
         } catch {
@@ -62,18 +71,15 @@ final class FidoStore {
         }
     }
 
-    /// Creates a thread, refreshes the list and selects the new one.
-    func newThread() async {
-        do {
-            let id = try await client.createThread()
-            threads = try await client.threads()
-            selectedThreadID = id
-        } catch {
-            print("[Fido] new thread failed:", error)
-        }
+    /// Shows a blank new thread. It's only created on the backend when the
+    /// first prompt is sent, so pressing ⌘N repeatedly can't pile up empty
+    /// threads.
+    func newThread() {
+        selectedThreadID = nil
     }
     
-    /// Renames a thread with a given threadID and new title
+    /// Renames a thread on the backend, then in the sidebar. Ignores titles
+    /// that are empty once trimmed.
     func renameThread(_ threadID: String, title: String) async {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
@@ -86,7 +92,8 @@ final class FidoStore {
         }
     }
     
-    /// Deletes a thread with given threadID
+    /// Deletes a thread on the backend, then from the sidebar. If it was
+    /// selected, the selection clears and the view goes back to a new thread.
     func deleteThread(_ threadID: String) async {
         do {
             try await client.deleteThread(threadID: threadID)
@@ -100,35 +107,43 @@ final class FidoStore {
         }
     }
 
-    /// Sends the draft to the selected thread and streams the reply into `messages`.
+    /// Sends the draft to the selected thread and streams the reply into
+    /// `messages`, creating the thread first if it's new.
     ///
     /// Builds the same shape of messages the backend saves: the prompt, then an
     /// assistant message for each model call, with a tool message after each
     /// tool result. So a live reply and a reloaded one look identical.
     func send() async {
-        guard let threadID = selectedThreadID,
-              !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return
+        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        
+        let threadID: String
+        if let selectedThreadID {
+            threadID = selectedThreadID
+        } else {
+            do { threadID = try await createThread() }
+            catch { print("[Fido] Error creating thread:", error); return }
         }
+        
         let prompt = PromptRequest(model: selectedModel, prompt: draft)
         draft = ""
 
+        liveThreadID = threadID
+        defer { if liveThreadID == threadID { liveThreadID = nil } }
+        selectedThreadID = threadID
+        
         messages.append(Message(role: "user", content: prompt.prompt, toolName: nil))
         messages.append(Message(role: "assistant", content: "", toolName: nil))
 
-        // If the user switches threads mid-reply, stop drawing this reply into
-        // whatever thread is now showing. The backend still saves it, so it
-        // appears when they come back.
-        var stillShowing = true
-
+        // Only draw while this is still the live thread: loadMessages() clears
+        // liveThreadID if the user switches away, so the reply can't land in
+        // another thread's messages. The backend still saves it either way.
         do {
             for try await event in client.sendPrompt(prompt, to: threadID) {
                 if case .title(let title) = event {
                     setLocalTitle(threadID, to: title)
                     continue
                 }
-                if selectedThreadID != threadID { stillShowing = false }
-                if stillShowing { apply(event) }
+                if liveThreadID == threadID { apply(event) }
             }
         } catch {
             print("[Fido] send failed:", error)
@@ -156,10 +171,19 @@ final class FidoStore {
         }
     }
 
+    /// Updates a thread's title in the sidebar only (the backend already has it).
     private func setLocalTitle(_ threadID: String, to title: String) {
         if let index = threads.firstIndex(where: { $0.id == threadID }) {
             threads[index].title = title
         }
+    }
+    
+    /// Creates a thread on the backend, refreshes the sidebar and returns its
+    /// ID. Errors go up to `send()`, which reports them.
+    private func createThread() async throws -> String {
+        let id = try await client.createThread()
+        threads = try await client.threads()
+        return id
     }
 }
 
