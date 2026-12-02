@@ -72,6 +72,20 @@ final class FidoStore {
             print("[Fido] new thread failed:", error)
         }
     }
+    
+    /// Deletes a thread with given threadID
+    func deleteThread(_ threadID: String) async {
+        do {
+            try await client.deleteThread(threadID: threadID)
+            
+            threads.removeAll { $0.id == threadID }
+            if threadID == selectedThreadID {
+                selectedThreadID = nil
+            }
+        } catch {
+            print("[Fido] deleting thread failed:", error)
+        }
+    }
 
     /// Sends the draft to the selected thread and streams the reply into `messages`.
     ///
@@ -97,7 +111,7 @@ final class FidoStore {
         do {
             for try await event in client.sendPrompt(prompt, to: threadID) {
                 if case .title(let title) = event {
-                    rename(threadID, to: title)
+                    renameThread(threadID, to: title)
                     continue
                 }
                 if selectedThreadID != threadID { stillShowing = false }
@@ -129,7 +143,7 @@ final class FidoStore {
         }
     }
 
-    private func rename(_ threadID: String, to title: String) {
+    private func renameThread(_ threadID: String, to title: String) {
         if let index = threads.firstIndex(where: { $0.id == threadID }) {
             threads[index].title = title
         }

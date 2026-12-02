@@ -25,9 +25,11 @@ Roughly ordered by dependencies. Most of these need a small backend change as
 well, noted where they do; do that alongside the feature rather than later.
 
 - [ ] **Thread renaming and deletion.** App only, since `PATCH` and
-      `DELETE /threads/{id}` already exist. Also decide whether ⌘N should
-      only create the thread on the first prompt (as Claude does), so empty
-      "New thread" rows don't pile up.
+      `DELETE /threads/{id}` already exist.
+- [ ] **New threads like Claude's.** ⌘N opens a blank new thread, but it
+      isn't created on the backend (or shown in the sidebar) until the first
+      prompt is sent. Pressing ⌘N again while it's still empty just goes back
+      to it, so empty "New thread" rows never pile up.
 - [ ] **Analytics display.** The `done` event already streams token counts and
       timings; the app currently ignores it. Showing it live is app only.
       Keeping it in history needs a DB column. Add `"model"` to the done

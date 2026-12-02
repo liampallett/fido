@@ -13,9 +13,30 @@ struct SidebarView: View {
     // the store (here, the list's selection).
     @Bindable var store: FidoStore
 
+    @State private var threadToDelete: ThreadSummary?
+    @State private var confirmingDelete = false
+
     var body: some View {
         List(store.threads, selection: $store.selectedThreadID) { thread in
-            Text(thread.title.isEmpty ? "New thread" : thread.title)
+            Text(thread.displayTitle)
+                .contextMenu {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        threadToDelete = thread
+                        confirmingDelete = true
+                    }
+                }
+        }
+        .confirmationDialog(
+            "Delete \(threadToDelete?.displayTitle ?? "this thread")?",
+            isPresented: $confirmingDelete,
+            presenting: threadToDelete
+        ) { thread in
+            Button("Delete", role: .destructive) {
+                Task { await store.deleteThread(thread.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This can't be undone.")
         }
         .toolbar {
             Button {

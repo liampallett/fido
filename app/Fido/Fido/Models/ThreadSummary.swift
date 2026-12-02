@@ -14,4 +14,6 @@ struct ThreadSummary: Decodable, Identifiable {
     var title: String
     let createdAt: String
     let updatedAt: String
+    
+    var displayTitle: String { title.isEmpty ? "New thread" : title }
 }

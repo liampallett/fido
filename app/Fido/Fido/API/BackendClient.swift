@@ -45,6 +45,17 @@ struct BackendClient {
         let (data, _) = try await URLSession.shared.data(for: request)
         return try makeDecoder().decode(NewThreadResponse.self, from: data).id
     }
+    
+    /// Delete a thread from a given ID.
+    func deleteThread(threadID: String) async throws {
+        var request = URLRequest(url: url("threads/\(threadID)"))
+        request.httpMethod = "DELETE"
+        let (_, response) = try await URLSession.shared.data(for: request)
+        
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+    }
 
     /// Sends a prompt to a thread and returns the reply as a stream of events.
     ///
