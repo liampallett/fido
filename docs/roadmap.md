@@ -110,7 +110,7 @@ the one before:
    summary) without being asked. Optional, and a big step.
 
 Layers 1 and 2 are the biggest jump. Start with a couple of action tools that
-match how Ceridwen is actually used, plus approval prompts.
+match how Fido is actually used, plus approval prompts.
 
 - [ ] **Tool approval prompts.** Once tools can change things (files, shell,
       emails), the backend pauses and the app shows Allow/Deny before the

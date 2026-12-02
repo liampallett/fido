@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  Ceridwen
+//  Fido
 //
 //  Created by Liam Pallett on 2026-11-23.
 //
@@ -119,11 +119,11 @@ struct ContentView: View {
                 
                 connectionState = .connected
             } else {
-                print("[ceridwen] health returned status:", status as Any)
+                print("[Fido] health returned status:", status as Any)
                 connectionState = .unreachable
             }
         } catch {
-            print("[ceridwen] connect failed:", error)
+            print("[Fido] connect failed:", error)
             connectionState = .unreachable
         }
     }
@@ -172,7 +172,7 @@ struct ContentView: View {
             }
             print(selectedThreadMessageHistory.map { "\($0.role): \($0.content)" })
         } catch {
-            print("[ceridwen] send failed:", error)
+            print("[Fido] send failed:", error)
         }
     }
     
@@ -193,7 +193,7 @@ struct ContentView: View {
             try await loadThreads()
             selectedThreadID = created.id
         } catch {
-            print("[ceridwen] new thread failed:", error)
+            print("[Fido] new thread failed:", error)
         }
     }
 }

@@ -4,7 +4,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from ceridwen import main
+from fido import main
 
 MODEL = "gemma4:12b-mlx"
 

@@ -4,8 +4,8 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ceridwen.ollama_client import stream_chat
-from ceridwen.tools import execute_tool
+from fido.ollama_client import stream_chat
+from fido.tools import execute_tool
 
 MAX_TURNS = 5  # maximum model calls per user message before giving up
 

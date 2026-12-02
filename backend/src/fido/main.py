@@ -1,6 +1,6 @@
 """FastAPI app: thread management endpoints and the streaming chat endpoint.
 
-Run with: uv run uvicorn ceridwen.main:app --reload
+Run with: uv run uvicorn fido.main:app --reload
 """
 
 import json
@@ -13,11 +13,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from ceridwen import db
-from ceridwen.agent import run_agent
-from ceridwen.ollama_client import generate_title, list_models
+from fido import db
+from fido.agent import run_agent
+from fido.ollama_client import generate_title, list_models
 
-DB_PATH = Path(__file__).parent / "database" / "ceridwen.db"
+DB_PATH = Path(__file__).parent / "database" / "fido.db"
 
 
 @asynccontextmanager

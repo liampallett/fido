@@ -1,6 +1,6 @@
 import pytest
 
-from ceridwen import db
+from fido import db
 
 ROUND_TRIP = [
     {"role": "user", "content": "What time is it?"},

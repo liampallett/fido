@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
-from ceridwen.tools import TOOLS, build_tools, execute_tool
+from fido.tools import TOOLS, build_tools, execute_tool
 
 
 # A throwaway tool with typed arguments, so execute_tool's validation is

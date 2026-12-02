@@ -1,6 +1,6 @@
 //
 //  ChatEvent.swift
-//  Ceridwen
+//  Fido
 //
 //  Created by Liam Pallett on 2026-11-23.
 //

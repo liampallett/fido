@@ -1,6 +1,8 @@
-# Ceridwen
+# Fido
 
-Ceridwen is a local assistant built with Python, with a native Swift app planned. Bring your own model and keep conversation state on your computer. Its name comes from the Welsh goddess of inspiration and knowledge.
+Fido is a local assistant built with Python, with a native Swift app planned. Bring your own model and keep conversation state on your computer.
+
+The name has three meanings: FIDO was the flight dynamics officer in NASA's Mission Control, *fido* is Latin for "I trust", and a good dog fetches what you need and keeps your secrets. The project was previously called Ceridwen.
 
 > **Status:** early rebuild (v2). The backend streams responses from a local model, calls tools in a loop, and saves conversations as threads in SQLite. Ghost mode, memory, skills and the SwiftUI app are planned but not built yet.
 
@@ -8,7 +10,7 @@ Ceridwen is a local assistant built with Python, with a native Swift app planned
 
 # What the Project Is
 
-Ceridwen is a personal AI assistant that runs against a local model through [Ollama](https://ollama.com), so nothing leaves the machine. It's built for one user (me) and the things I actually use an assistant for: writing emails, summarising YouTube videos, getting maths explained while doing homework, and talking through LeetCode problems.
+Fido is a personal AI assistant that runs against a local model through [Ollama](https://ollama.com), so nothing leaves the machine. It's built for one user (me) and the things I actually use an assistant for: writing emails, summarising YouTube videos, getting maths explained while doing homework, and talking through LeetCode problems.
 
 v2 is a ground-up rebuild. The first version was a LangChain terminal app that grew from 8 files to over 20 through features I never really needed, including image generation. v2 starts small and only adds a feature when I find I'm missing it. The goal is a codebase I understand line by line, with a FastAPI backend and, eventually, a native macOS app on top.
 
@@ -22,7 +24,7 @@ The backend has five small modules, each with one job:
 | --- | --- |
 | `main.py` | HTTP. Thread endpoints, and the chat endpoint that streams events back as NDJSON. |
 | `agent.py` | The agent loop. Calls the model, runs any tools it asks for, calls it again until it answers. |
-| `ollama_client.py` | Talks to Ollama. Turns Ollama's raw stream into Ceridwen's own events. |
+| `ollama_client.py` | Talks to Ollama. Turns Ollama's raw stream into Fido's own events. |
 | `tools.py` | The tool registry. Describes tools to the model and validates its arguments before running them. |
 | `db.py` | SQLite storage for threads and their messages. |
 
@@ -64,7 +66,7 @@ Every line of the response is one JSON event:
 
 **Raw HTTP to Ollama, rather than the `ollama` package or LangChain.** v1 hid everything behind LangChain and LangGraph, which made it hard to understand. Calling Ollama's API directly with `httpx` keeps the protocol visible. The cost is writing the JSON handling myself, but it's all contained in `ollama_client.py`, so swapping to a library later would be a one-module change.
 
-**Ceridwen's own event format, rather than passing Ollama's chunks through.** Ollama's tool calls are nested and carry fields nothing else needs. Flattening them into small typed events keeps Ollama's format inside one module, and the same events are what the Swift app will decode (a `type` plus a payload maps naturally onto a Swift enum). The cost is converting tool calls back into Ollama's shape when they go into the conversation history.
+**Fido's own event format, rather than passing Ollama's chunks through.** Ollama's tool calls are nested and carry fields nothing else needs. Flattening them into small typed events keeps Ollama's format inside one module, and the same events are what the Swift app will decode (a `type` plus a payload maps naturally onto a Swift enum). The cost is converting tool calls back into Ollama's shape when they go into the conversation history.
 
 **NDJSON, rather than plain text.** Once tool calls and thinking were streaming alongside the answer, plain text couldn't tell them apart. One JSON object per line is simple to produce and to parse incrementally. Errors after a stream has started can only travel as events, because the `200 OK` has already been sent.
 
@@ -111,8 +113,8 @@ Every line of the response is one JSON event:
 **Install**
 
 ```bash
-git clone https://github.com/liampallett/ceridwen
-cd ceridwen/backend
+git clone https://github.com/liampallett/fido
+cd fido/backend
 uv sync
 ollama pull gemma4:12b-mlx   # or any tool-capable model
 ```
@@ -120,14 +122,14 @@ ollama pull gemma4:12b-mlx   # or any tool-capable model
 **Run the backend** (from `backend/`)
 
 ```bash
-uv run uvicorn ceridwen.main:app --reload
+uv run uvicorn fido.main:app --reload
 ```
 
 **Run the backend as a background service (macOS)**
 
 So the app always has a backend to talk to, the backend can run as a per-user LaunchAgent: started at login, restarted if it crashes, independent of any terminal. The app connects to whatever is listening on port 8000.
 
-Create the log folder, then save the following as `~/Library/LaunchAgents/space.liampallett.ceridwen.backend.plist`, replacing `/path/to/ceridwen` with the absolute path to your clone (launchd needs absolute paths, no `~`):
+Create the log folder, then save the following as `~/Library/LaunchAgents/space.liampallett.fido.backend.plist`, replacing `/path/to/fido` with the absolute path to your clone (launchd needs absolute paths, no `~`):
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -135,44 +137,44 @@ Create the log folder, then save the following as `~/Library/LaunchAgents/space.
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>space.liampallett.ceridwen.backend</string>
+    <string>space.liampallett.fido.backend</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/path/to/ceridwen/backend/.venv/bin/uvicorn</string>
-        <string>ceridwen.main:app</string>
+        <string>/path/to/fido/backend/.venv/bin/uvicorn</string>
+        <string>fido.main:app</string>
         <string>--host</string>
         <string>127.0.0.1</string>
         <string>--port</string>
         <string>8000</string>
     </array>
     <key>WorkingDirectory</key>
-    <string>/path/to/ceridwen/backend</string>
+    <string>/path/to/fido/backend</string>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/Users/you/Library/Logs/ceridwen/backend.log</string>
+    <string>/Users/you/Library/Logs/fido/backend.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/you/Library/Logs/ceridwen/backend.log</string>
+    <string>/Users/you/Library/Logs/fido/backend.log</string>
 </dict>
 </plist>
 ```
 
 ```bash
-mkdir -p ~/Library/Logs/ceridwen
+mkdir -p ~/Library/Logs/fido
 
 # start it (and at every login from now on)
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/space.liampallett.ceridwen.backend.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/space.liampallett.fido.backend.plist
 
 # restart, e.g. after changing backend code
-launchctl kickstart -k gui/$(id -u)/space.liampallett.ceridwen.backend
+launchctl kickstart -k gui/$(id -u)/space.liampallett.fido.backend
 
 # stop it, e.g. to run `uv run uvicorn ... --reload` yourself while developing
-launchctl bootout gui/$(id -u)/space.liampallett.ceridwen.backend
+launchctl bootout gui/$(id -u)/space.liampallett.fido.backend
 
 # watch the log
-tail -f ~/Library/Logs/ceridwen/backend.log
+tail -f ~/Library/Logs/fido/backend.log
 ```
 
 It runs uvicorn straight from the virtualenv rather than through `uv run`, because launchd starts jobs with an almost empty environment and won't find `uv`. Run `uv sync` in `backend/` first so the virtualenv exists. If the log shows `Operation not permitted`, macOS is blocking a background process from reading a protected folder (Desktop, Documents, Downloads); either grant access in System Settings → Privacy & Security, or keep the clone somewhere unprotected such as `~/Developer`.
@@ -188,7 +190,7 @@ curl -N http://127.0.0.1:8000/chat \
   -d '{"model": "gemma4:12b-mlx", "message": "What time is it?", "thread_id": "<thread-id>"}'
 ```
 
-The database is created automatically at `backend/src/ceridwen/database/ceridwen.db` on first run.
+The database is created automatically at `backend/src/fido/database/fido.db` on first run.
 
 **Run the tests and linter** (from `backend/`)
 
@@ -203,7 +205,7 @@ uv run ruff check . --fix && uv run ruff format . && uv run pytest
 ```
 backend/                   # Python backend (FastAPI + Ollama), managed with uv
 ├── pyproject.toml
-├── src/ceridwen/
+├── src/fido/
 │   ├── main.py            # FastAPI app: thread endpoints and /chat
 │   ├── agent.py           # agent loop: model calls, tool execution, turn limit
 │   ├── ollama_client.py   # Ollama HTTP client and event translation
@@ -223,7 +225,7 @@ app/                       # SwiftUI macOS app (planned)
 - **Memory and skills:** stored in a central data folder rather than per-directory, which was v1's bug.
 - **More tools:** YouTube transcripts and web search first.
 - **Saving interrupted turns:** if the client disconnects mid-stream, nothing from that turn is saved yet.
-- **Database location:** move it to `~/Library/Application Support/Ceridwen/` rather than inside the package.
+- **Database location:** move it to `~/Library/Application Support/Fido/` rather than inside the package.
 - **Editing the system prompt from the app**, with any model-proposed changes shown as a diff for approval.
 - **Smarter turn limit:** a final no-tools call so the model answers with what it has, rather than stopping with an error.
 - **Time-to-first-token and tokens-per-second metrics.**

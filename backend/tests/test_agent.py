@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from ceridwen.agent import run_agent
+from fido.agent import run_agent
 
 MODEL = "gemma4:12b-mlx"
 DONE = {"type": "done", "data": {"done_reason": "stop"}}
@@ -63,7 +63,7 @@ class FakeModel:
 
 
 def run(fake: FakeModel, messages: list[dict]) -> list[dict]:
-    with patch("ceridwen.agent.stream_chat", side_effect=fake):
+    with patch("fido.agent.stream_chat", side_effect=fake):
         return list(run_agent(MODEL, messages))
 
 
@@ -118,7 +118,7 @@ def test_thinking_is_kept_per_turn_across_tool_calls():
     )
     messages = [{"role": "user", "content": "Time?"}]
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, messages)
 
     assistants = [m for m in messages if m["role"] == "assistant"]
@@ -137,7 +137,7 @@ def test_old_thinking_is_not_sent_back_to_the_model():
         {"role": "user", "content": "Time?"},
     ]
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, history)
 
     # neither the stored thinking nor this turn's thinking reaches the model
@@ -167,7 +167,7 @@ def test_tool_round_trip_calls_model_twice_and_streams_both_turns():
     second = [text("It's 04:14."), DONE]
     fake = FakeModel(first, second)
 
-    with patch("ceridwen.agent.execute_tool", return_value="2026-11-23T04:14:00+00:00"):
+    with patch("fido.agent.execute_tool", return_value="2026-11-23T04:14:00+00:00"):
         events = run(fake, [{"role": "user", "content": "What time is it?"}])
 
     # the tool_result event sits between the two model turns
@@ -185,7 +185,7 @@ def test_tool_round_trip_builds_conversation_in_ollama_format():
     )
     messages = [{"role": "user", "content": "What time is it?"}]
 
-    with patch("ceridwen.agent.execute_tool", return_value="2026-11-23T04:14:00+00:00"):
+    with patch("fido.agent.execute_tool", return_value="2026-11-23T04:14:00+00:00"):
         run(fake, messages)
 
     expected = [
@@ -217,7 +217,7 @@ def test_tool_is_executed_with_its_name_and_arguments():
         [text("Grim."), DONE],
     )
 
-    with patch("ceridwen.agent.execute_tool", return_value="rain") as mock_exec:
+    with patch("fido.agent.execute_tool", return_value="rain") as mock_exec:
         run(fake, [{"role": "user", "content": "Weather?"}])
 
     mock_exec.assert_called_once_with("weather", {"location": "Sheffield"})
@@ -227,7 +227,7 @@ def test_non_string_tool_results_are_stringified():
     fake = FakeModel([tool_call("count"), DONE], [text("42."), DONE])
     messages = [{"role": "user", "content": "Count"}]
 
-    with patch("ceridwen.agent.execute_tool", return_value=42):
+    with patch("fido.agent.execute_tool", return_value=42):
         run(fake, messages)
 
     tool_message = next(m for m in messages if m["role"] == "tool")
@@ -241,7 +241,7 @@ def test_text_said_alongside_a_tool_call_is_kept():
     )
     messages = [{"role": "user", "content": "Time?"}]
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, messages)
 
     assert messages[1]["content"] == "Let me check."
@@ -262,7 +262,7 @@ def test_two_tool_calls_in_one_turn():
     messages = [{"role": "user", "content": "Time and weather?"}]
 
     with patch(
-        "ceridwen.agent.execute_tool", side_effect=["04:14", "rain"]
+        "fido.agent.execute_tool", side_effect=["04:14", "rain"]
     ) as mock_exec:
         run(fake, messages)
 
@@ -285,7 +285,7 @@ def test_chained_tool_calls_across_turns():
         [text("All done."), DONE],
     )
 
-    with patch("ceridwen.agent.execute_tool", side_effect=["04:14", "rain"]):
+    with patch("fido.agent.execute_tool", side_effect=["04:14", "rain"]):
         events = run(fake, [{"role": "user", "content": "Go"}])
 
     assert len(fake.seen) == 3
@@ -298,7 +298,7 @@ def test_notepads_reset_between_turns():
     # a tool again and the agent would ask the model a third time (FakeModel fails).
     fake = FakeModel([tool_call("current_time"), DONE], [text("04:14."), DONE])
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, [{"role": "user", "content": "Time?"}])
 
     assert len(fake.seen) == 2
@@ -310,7 +310,7 @@ def test_notepads_reset_between_turns():
 def test_tool_result_event_carries_stringified_result():
     fake = FakeModel([tool_call("count", call_id="c1"), DONE], [text("42."), DONE])
 
-    with patch("ceridwen.agent.execute_tool", return_value=42):
+    with patch("fido.agent.execute_tool", return_value=42):
         events = run(fake, [{"role": "user", "content": "Count"}])
 
     assert tool_result("count", "42", call_id="c1") in events
@@ -326,7 +326,7 @@ def test_one_tool_result_event_per_call_matched_by_id():
         [text("Done."), DONE],
     )
 
-    with patch("ceridwen.agent.execute_tool", side_effect=["04:14", "rain"]):
+    with patch("fido.agent.execute_tool", side_effect=["04:14", "rain"]):
         events = run(fake, [{"role": "user", "content": "Go"}])
 
     results = [e["data"] for e in events if e["type"] == "tool_result"]
@@ -342,7 +342,7 @@ def test_failing_tool_does_not_crash_the_stream():
     )
 
     with patch(
-        "ceridwen.agent.execute_tool",
+        "fido.agent.execute_tool",
         side_effect=ValueError("Tool add not in tool dict."),
     ):
         events = run(fake, [{"role": "user", "content": "Use add"}])
@@ -356,7 +356,7 @@ def test_failing_tool_is_reported_to_the_model():
     messages = [{"role": "user", "content": "Use add"}]
 
     with patch(
-        "ceridwen.agent.execute_tool",
+        "fido.agent.execute_tool",
         side_effect=ValueError("Tool add not in tool dict."),
     ):
         run(fake, messages)
@@ -370,7 +370,7 @@ def test_failing_tool_is_reported_to_the_model():
 def test_failing_tool_result_event_is_marked_unsuccessful():
     fake = FakeModel([tool_call("add"), DONE], [text("No add tool."), DONE])
 
-    with patch("ceridwen.agent.execute_tool", side_effect=RuntimeError("boom")):
+    with patch("fido.agent.execute_tool", side_effect=RuntimeError("boom")):
         events = run(fake, [{"role": "user", "content": "Use add"}])
 
     [result] = [e["data"] for e in events if e["type"] == "tool_result"]
@@ -386,7 +386,7 @@ def test_one_failing_tool_does_not_stop_the_others():
     messages = [{"role": "user", "content": "Go"}]
 
     with patch(
-        "ceridwen.agent.execute_tool", side_effect=[ValueError("nope"), "04:14"]
+        "fido.agent.execute_tool", side_effect=[ValueError("nope"), "04:14"]
     ):
         events = run(fake, messages)
 
@@ -418,12 +418,12 @@ def test_real_unknown_tool_goes_through_execute_tool():
 
 
 def test_stops_with_error_event_after_max_turns():
-    from ceridwen.agent import MAX_TURNS
+    from fido.agent import MAX_TURNS
 
     # a model that asks for a tool every single time
     fake = FakeModel(*[[tool_call("current_time"), DONE] for _ in range(MAX_TURNS)])
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         events = run(fake, [{"role": "user", "content": "Loop forever"}])
 
     assert len(fake.seen) == MAX_TURNS  # never asks a sixth time (FakeModel would fail)
@@ -434,7 +434,7 @@ def test_stops_with_error_event_after_max_turns():
 def test_no_error_event_when_answered_within_limit():
     fake = FakeModel([tool_call("current_time"), DONE], [text("04:45."), DONE])
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         events = run(fake, [{"role": "user", "content": "Time?"}])
 
     assert all(e["type"] != "error" for e in events)
@@ -446,27 +446,27 @@ def test_no_error_event_when_answered_within_limit():
 def test_system_prompt_is_sent_first_on_every_model_call():
     fake = FakeModel([tool_call("current_time"), DONE], [text("04:14."), DONE])
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, [{"role": "user", "content": "Time?"}])
 
     assert len(fake.system_prompts) == 2
     for system in fake.system_prompts:
         assert system["role"] == "system"
-        assert "Ceridwen" in system["content"]
+        assert "Fido" in system["content"]
 
 
 def test_system_prompt_is_not_stored_in_the_conversation():
     fake = FakeModel([tool_call("current_time"), DONE], [text("04:14."), DONE])
     messages = [{"role": "user", "content": "Time?"}]
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, messages)
 
     assert all(m["role"] != "system" for m in messages)
 
 
 class FrozenDatetime:
-    """Stand-in for datetime in ceridwen.agent, so the date in the prompt is known."""
+    """Stand-in for datetime in fido.agent, so the date in the prompt is known."""
 
     @staticmethod
     def now(tz=None):
@@ -479,10 +479,10 @@ FROZEN_DATE = "2026-11-24T15:00:00+00:00"
 def test_system_prompt_comes_from_system_md(monkeypatch):
     from pathlib import Path
 
-    import ceridwen.agent
+    import fido.agent
 
-    monkeypatch.setattr(ceridwen.agent, "datetime", FrozenDatetime)
-    prompt_file = Path(ceridwen.agent.__file__).parent / "prompts" / "system.md"
+    monkeypatch.setattr(fido.agent, "datetime", FrozenDatetime)
+    prompt_file = Path(fido.agent.__file__).parent / "prompts" / "system.md"
     fake = FakeModel([text("Hi"), DONE])
 
     run(fake, [{"role": "user", "content": "Hi"}])
@@ -492,9 +492,9 @@ def test_system_prompt_comes_from_system_md(monkeypatch):
 
 
 def test_system_prompt_has_todays_date_filled_in(monkeypatch):
-    import ceridwen.agent
+    import fido.agent
 
-    monkeypatch.setattr(ceridwen.agent, "datetime", FrozenDatetime)
+    monkeypatch.setattr(fido.agent, "datetime", FrozenDatetime)
     fake = FakeModel([text("Hi"), DONE])
 
     run(fake, [{"role": "user", "content": "Hi"}])
@@ -506,11 +506,11 @@ def test_system_prompt_has_todays_date_filled_in(monkeypatch):
 
 def test_other_braces_in_system_prompt_are_left_alone(monkeypatch):
     # LaTeX like \frac{a}{b} must survive untouched (str.format would crash here).
-    import ceridwen.agent
+    import fido.agent
 
-    monkeypatch.setattr(ceridwen.agent, "datetime", FrozenDatetime)
+    monkeypatch.setattr(fido.agent, "datetime", FrozenDatetime)
     monkeypatch.setattr(
-        ceridwen.agent.Path,
+        fido.agent.Path,
         "read_text",
         lambda self, *a, **kw: r"Today is {date}. Write $\frac{a}{b}$ and {curly}.",
     )
@@ -525,11 +525,11 @@ def test_other_braces_in_system_prompt_are_left_alone(monkeypatch):
 
 def test_system_prompt_is_reread_on_each_request(monkeypatch):
     # Edits to system.md must apply from the next message, without a restart.
-    import ceridwen.agent
+    import fido.agent
 
     prompts = iter(["You are version one.", "You are version two."])
     monkeypatch.setattr(
-        ceridwen.agent.Path, "read_text", lambda self, *a, **kw: next(prompts)
+        fido.agent.Path, "read_text", lambda self, *a, **kw: next(prompts)
     )
 
     first, second = FakeModel([text("Hi"), DONE]), FakeModel([text("Hi"), DONE])
@@ -547,7 +547,7 @@ def test_final_reply_has_no_tool_calls_key():
     fake = FakeModel([tool_call("current_time"), DONE], [text("04:14."), DONE])
     messages = [{"role": "user", "content": "Time?"}]
 
-    with patch("ceridwen.agent.execute_tool", return_value="t"):
+    with patch("fido.agent.execute_tool", return_value="t"):
         run(fake, messages)
 
     assert messages[-1] == {"role": "assistant", "content": "04:14."}
@@ -561,7 +561,7 @@ def test_every_assistant_turn_is_kept_across_chained_calls():
     )
     messages = [{"role": "user", "content": "Go"}]
 
-    with patch("ceridwen.agent.execute_tool", side_effect=["04:14", "rain"]):
+    with patch("fido.agent.execute_tool", side_effect=["04:14", "rain"]):
         run(fake, messages)
 
     assert [m["role"] for m in messages] == [

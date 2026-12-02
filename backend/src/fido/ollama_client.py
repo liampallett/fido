@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 import httpx
 
-from ceridwen.tools import build_tools
+from fido.tools import build_tools
 
 
 def list_models() -> list[str]:
@@ -69,7 +69,7 @@ def stream_chat(model: str, messages: list[dict]) -> Iterator[dict]:
     """Send a conversation to Ollama and yield its response as events.
 
     Makes one model call with every registered tool available. Ollama's
-    newline-delimited chunks are translated into Ceridwen's own events, each
+    newline-delimited chunks are translated into Fido's own events, each
     a dict with ``type`` and ``data``:
 
     - ``thinking``: a chunk of the model's reasoning (str)

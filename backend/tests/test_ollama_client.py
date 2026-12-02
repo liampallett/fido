@@ -4,8 +4,8 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from ceridwen.ollama_client import stream_chat
-from ceridwen.tools import build_tools
+from fido.ollama_client import stream_chat
+from fido.tools import build_tools
 
 MODEL = "gemma4:12b-mlx"
 MESSAGES = [{"role": "user", "content": "Hello"}]
@@ -18,7 +18,7 @@ def run_stream(chunks: list) -> list[dict]:
     through as-is (handy for blank lines).
     """
     lines = [c if isinstance(c, str) else json.dumps(c) for c in chunks]
-    with patch("ceridwen.ollama_client.httpx.stream") as mock_stream:
+    with patch("fido.ollama_client.httpx.stream") as mock_stream:
         mock_response = mock_stream.return_value.__enter__.return_value
         mock_response.iter_lines.return_value = lines
         return list(stream_chat(MODEL, MESSAGES))
@@ -51,7 +51,7 @@ DONE_CHUNK = {
 
 
 def test_stream_chat_connection_error():
-    with patch("ceridwen.ollama_client.httpx.stream") as mock_stream:
+    with patch("fido.ollama_client.httpx.stream") as mock_stream:
         mock_stream.side_effect = httpx.ConnectError("Connection refused")
 
         # stream_chat is a generator: nothing runs (so nothing raises)
@@ -61,7 +61,7 @@ def test_stream_chat_connection_error():
 
 
 def test_stream_chat_sends_expected_request():
-    with patch("ceridwen.ollama_client.httpx.stream") as mock_stream:
+    with patch("fido.ollama_client.httpx.stream") as mock_stream:
         mock_stream.return_value.__enter__.return_value.iter_lines.return_value = []
 
         list(stream_chat(MODEL, MESSAGES))
@@ -93,7 +93,7 @@ def test_stream_chat_sends_whole_conversation_unchanged():
             "content": "2026-11-23T03:49:00+00:00",
         },
     ]
-    with patch("ceridwen.ollama_client.httpx.stream") as mock_stream:
+    with patch("fido.ollama_client.httpx.stream") as mock_stream:
         mock_stream.return_value.__enter__.return_value.iter_lines.return_value = []
 
         list(stream_chat(MODEL, conversation))
@@ -235,9 +235,9 @@ def test_realistic_tool_call_turn():
 
 
 def test_list_models_returns_names_only():
-    from ceridwen.ollama_client import list_models
+    from fido.ollama_client import list_models
 
-    with patch("ceridwen.ollama_client.httpx.get") as mock_get:
+    with patch("fido.ollama_client.httpx.get") as mock_get:
         mock_get.return_value.json.return_value = {
             "models": [
                 {"name": "gemma4:12b-mlx", "size": 7400000000, "details": {}},
@@ -250,9 +250,9 @@ def test_list_models_returns_names_only():
 
 
 def test_list_models_raises_when_ollama_is_down():
-    from ceridwen.ollama_client import list_models
+    from fido.ollama_client import list_models
 
-    with patch("ceridwen.ollama_client.httpx.get") as mock_get:
+    with patch("fido.ollama_client.httpx.get") as mock_get:
         mock_get.side_effect = httpx.ConnectError("Connection refused")
 
         with pytest.raises(httpx.ConnectError):
@@ -263,9 +263,9 @@ def test_list_models_raises_when_ollama_is_down():
 
 
 def run_generate_title(reply: str):
-    from ceridwen.ollama_client import generate_title
+    from fido.ollama_client import generate_title
 
-    with patch("ceridwen.ollama_client.httpx.post") as mock_post:
+    with patch("fido.ollama_client.httpx.post") as mock_post:
         mock_post.return_value.json.return_value = {
             "model": MODEL,
             "message": {"role": "assistant", "content": reply},
@@ -301,9 +301,9 @@ def test_generate_title_request_has_no_tools_and_no_streaming():
 
 
 def test_generate_title_raises_when_ollama_errors():
-    from ceridwen.ollama_client import generate_title
+    from fido.ollama_client import generate_title
 
-    with patch("ceridwen.ollama_client.httpx.post") as mock_post:
+    with patch("fido.ollama_client.httpx.post") as mock_post:
         mock_post.side_effect = httpx.ConnectError("Connection refused")
 
         with pytest.raises(httpx.ConnectError):

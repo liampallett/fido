@@ -1,6 +1,6 @@
 //
-//  CeridwenApp.swift
-//  Ceridwen
+//  FidoApp.swift
+//  Fido
 //
 //  Created by Liam Pallett on 2026-11-23.
 //
@@ -8,7 +8,7 @@
 import SwiftUI
 
 @main
-struct CeridwenApp: App {
+struct FidoApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

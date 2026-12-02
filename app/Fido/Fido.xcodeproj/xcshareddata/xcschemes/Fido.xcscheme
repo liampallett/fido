@@ -16,9 +16,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "4C0D315030B42BA100574CFD"
-               BuildableName = "Ceridwen.app"
-               BlueprintName = "Ceridwen"
-               ReferencedContainer = "container:Ceridwen.xcodeproj">
+               BuildableName = "Fido.app"
+               ReferencedContainer = "container:Fido.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -31,23 +30,21 @@
       shouldAutocreateTestPlan = "YES">
       <Testables>
          <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
+            skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "4C0D315D30B42BA200574CFD"
-               BuildableName = "CeridwenTests.xctest"
-               ReferencedContainer = "container:Ceridwen.xcodeproj">
+               BuildableName = "FidoTests.xctest"
+               ReferencedContainer = "container:Fido.xcodeproj">
             </BuildableReference>
          </TestableReference>
          <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
+            skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "4C0D316730B42BA200574CFD"
-               BuildableName = "CeridwenUITests.xctest"
-               ReferencedContainer = "container:Ceridwen.xcodeproj">
+               BuildableName = "FidoUITests.xctest"
+               ReferencedContainer = "container:Fido.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -68,18 +65,10 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "4C0D315030B42BA100574CFD"
-            BuildableName = "Ceridwen.app"
-            BlueprintName = "Ceridwen"
-            ReferencedContainer = "container:Ceridwen.xcodeproj">
+            BuildableName = "Fido.app"
+            ReferencedContainer = "container:Fido.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
-      <EnvironmentVariables>
-         <EnvironmentVariable
-            key = "OS_ACTIVITY_MODE"
-            value = "disable"
-            isEnabled = "YES">
-         </EnvironmentVariable>
-      </EnvironmentVariables>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -92,9 +81,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "4C0D315030B42BA100574CFD"
-            BuildableName = "Ceridwen.app"
-            BlueprintName = "Ceridwen"
-            ReferencedContainer = "container:Ceridwen.xcodeproj">
+            BuildableName = "Fido.app"
+            ReferencedContainer = "container:Fido.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
