@@ -7,8 +7,7 @@
 
 import Foundation
 
-struct ChatRequestBody: Encodable {
+struct PromptRequest: Encodable {
     let model: String
-    let message: String
-    let threadId: String
+    let prompt: String
 }

@@ -7,7 +7,7 @@ from pathlib import Path
 from fido.ollama_client import stream_chat
 from fido.tools import execute_tool
 
-MAX_TURNS = 5  # maximum model calls per user message before giving up
+MAX_MODEL_CALLS = 5  # most model calls one turn may make before giving up
 
 
 def _without_thinking(messages: list[dict]) -> list[dict]:
@@ -26,7 +26,7 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
     Each pass makes one model call and streams its events straight through.
     If the model asked for tools, they are run, the call and its results are
     added to the conversation, and the model is called again. The loop ends
-    when the model replies without calling a tool, or after ``MAX_TURNS``
+    when the model replies without calling a tool, or after ``MAX_MODEL_CALLS``
     passes.
 
     The system prompt is read from ``prompts/system.md`` on every call and
@@ -50,7 +50,7 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
         "role": "system",
         "content": system_prompt.replace("{date}", datetime.now(UTC).isoformat()),
     }
-    for _ in range(MAX_TURNS):  # one pass = one model call
+    for _ in range(MAX_MODEL_CALLS):  # one pass = one model call
         # fresh "notepads" for THIS model call
         # (what text did it say? what tools did it ask for?)
         thinking = ""
@@ -121,4 +121,7 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
             }
         # loop back round: the model gets called again with the longer list
 
-    yield {"type": "error", "data": f"model exceeded {MAX_TURNS} tool calls"}
+    yield {
+        "type": "error",
+        "data": f"stopped after {MAX_MODEL_CALLS} model calls without a reply",
+    }

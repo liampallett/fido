@@ -39,7 +39,7 @@ well, noted where they do; do that alongside the feature rather than later.
           estimated (e.g. measure each part separately, or approximate from
           character counts). Possible, but approximate.
 - [ ] **Effort levels.** Ollama's `think` parameter takes levels on some
-      models. Needs a field on `ChatRequest` passed through to `stream_chat`,
+      models. Needs a field on `PromptRequest` passed through to `stream_chat`,
       plus a picker in the app.
 - [ ] **Images and other files.** Ollama takes images as base64 on the
       message, so the backend must accept, store and forward them. For
@@ -102,7 +102,7 @@ the one before:
    mail app, grab a YouTube transcript, read the clipboard.
 2. **Multi-step work.** Give it a goal ("summarise this video and email the
    notes to my group") and it chains the tools itself. Needs a higher or
-   adjustable `MAX_TURNS`.
+   adjustable `MAX_MODEL_CALLS`.
 3. **Checking its own work.** After acting, it verifies: reads the file back,
    runs the code it wrote.
 4. **Memory** across threads, so it isn't starting from zero each time.
@@ -116,7 +116,7 @@ match how Fido is actually used, plus approval prompts.
       emails), the backend pauses and the app shows Allow/Deny before the
       tool runs. Needs a new event type. Required before any tool that can't
       be undone.
-- [ ] Raise or make adjustable `MAX_TURNS`
+- [ ] Raise or make adjustable `MAX_MODEL_CALLS`
 - [ ] Skills and memory
 - [ ] Ghost mode (private threads that aren't saved)
 - [ ] Edit the system prompt from the app (and maybe a skill that can)

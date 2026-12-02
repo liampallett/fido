@@ -22,20 +22,20 @@ The backend has five small modules, each with one job:
 
 | Module | Job |
 | --- | --- |
-| `main.py` | HTTP. Thread endpoints, and the chat endpoint that streams events back as NDJSON. |
+| `main.py` | HTTP. Thread endpoints, including the one that takes a prompt and streams the reply back as NDJSON. |
 | `agent.py` | The agent loop. Calls the model, runs any tools it asks for, calls it again until it answers. |
 | `ollama_client.py` | Talks to Ollama. Turns Ollama's raw stream into Fido's own events. |
 | `tools.py` | The tool registry. Describes tools to the model and validates its arguments before running them. |
 | `db.py` | SQLite storage for threads and their messages. |
 
-A chat request flows like this:
+Sending a prompt flows like this:
 
-1. `POST /chat` receives `{"model": ..., "message": ..., "thread_id": ...}`.
-2. The thread's history is loaded from SQLite and the new message is appended.
+1. `POST /threads/{id}/messages` receives `{"model": ..., "prompt": ...}`.
+2. The thread's history is loaded from SQLite and the prompt is appended as a user message.
 3. The agent sends the conversation to Ollama, with the system prompt (`prompts/system.md`, re-read on every request) placed in front.
 4. As the model streams, every event is passed straight through to the client.
-5. If the model asked for a tool, the agent runs it, adds the call and its result to the conversation, and calls the model again. This repeats until the model answers in plain text, or stops after `MAX_TURNS` model calls.
-6. Once the stream ends, everything new this turn (the user's message, any tool calls and results, and the reply) is saved to the thread.
+5. If the model asked for a tool, the agent runs it, adds the call and its result to the conversation, and calls the model again. This repeats until the model answers in plain text, or stops after `MAX_MODEL_CALLS` model calls.
+6. Once the stream ends, everything new this turn (the prompt, any tool calls and results, and the reply) is saved to the thread.
 
 The API:
 
@@ -45,7 +45,7 @@ The API:
 | `GET /threads` | List threads, most recently active first |
 | `GET /threads/{id}/messages` | A thread's messages, oldest first |
 | `DELETE /threads/{id}` | Delete a thread and its messages |
-| `POST /chat` | Send a message to a thread, streams events back |
+| `POST /threads/{id}/messages` | Send a prompt to a thread, streams events back |
 
 Every line of the response is one JSON event:
 
@@ -179,15 +179,15 @@ tail -f ~/Library/Logs/fido/backend.log
 
 It runs uvicorn straight from the virtualenv rather than through `uv run`, because launchd starts jobs with an almost empty environment and won't find `uv`. Run `uv sync` in `backend/` first so the virtualenv exists. If the log shows `Operation not permitted`, macOS is blocking a background process from reading a protected folder (Desktop, Documents, Downloads); either grant access in System Settings → Privacy & Security, or keep the clone somewhere unprotected such as `~/Developer`.
 
-**Start a thread and send a message**
+**Start a thread and send a prompt**
 
 ```bash
 curl -X POST http://127.0.0.1:8000/threads
 # -> {"id": "<thread-id>"}
 
-curl -N http://127.0.0.1:8000/chat \
+curl -N http://127.0.0.1:8000/threads/<thread-id>/messages \
   -H "Content-Type: application/json" \
-  -d '{"model": "gemma4:12b-mlx", "message": "What time is it?", "thread_id": "<thread-id>"}'
+  -d '{"model": "gemma4:12b-mlx", "prompt": "What time is it?"}'
 ```
 
 The database is created automatically at `backend/src/fido/database/fido.db` on first run.
@@ -206,8 +206,8 @@ uv run ruff check . --fix && uv run ruff format . && uv run pytest
 backend/                   # Python backend (FastAPI + Ollama), managed with uv
 ├── pyproject.toml
 ├── src/fido/
-│   ├── main.py            # FastAPI app: thread endpoints and /chat
-│   ├── agent.py           # agent loop: model calls, tool execution, turn limit
+│   ├── main.py            # FastAPI app: thread and prompt endpoints
+│   ├── agent.py           # agent loop: model calls, tool execution, model call limit
 │   ├── ollama_client.py   # Ollama HTTP client and event translation
 │   ├── tools.py           # tool registry, schemas and validation
 │   ├── db.py              # SQLite storage for threads and messages

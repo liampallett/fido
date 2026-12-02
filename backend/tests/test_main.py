@@ -67,9 +67,9 @@ def new_thread(client) -> str:
     return client.post("/threads").json()["id"]
 
 
-def chat(client, thread_id: str, message: str):
+def send(client, thread_id: str, prompt: str):
     return client.post(
-        "/chat", json={"model": MODEL, "message": message, "thread_id": thread_id}
+        f"/threads/{thread_id}/messages", json={"model": MODEL, "prompt": prompt}
     )
 
 
@@ -108,33 +108,34 @@ def test_delete_unknown_thread_is_404(client):
     assert client.delete("/threads/nonsense").status_code == 404
 
 
-# --- chat: request handling ---
+# --- sending a prompt: request handling ---
 
 
-def test_chat_unknown_thread_is_404_and_agent_never_runs(client, agent):
-    r = chat(client, "nonsense", "Hello")
+def test_send_unknown_thread_is_404_and_agent_never_runs(client, agent):
+    r = send(client, "nonsense", "Hello")
 
     assert r.status_code == 404
     assert agent.seen == []
 
 
-def test_chat_requires_thread_id(client, agent):
-    r = client.post("/chat", json={"model": MODEL, "message": "Hello"})
+def test_send_requires_a_prompt(client, agent):
+    r = client.post(f"/threads/{new_thread(client)}/messages", json={"model": MODEL})
     assert r.status_code == 422
+    assert agent.seen == []
 
 
-# --- chat: streaming ---
+# --- sending a prompt: streaming ---
 
 
-def test_chat_streams_ndjson(client, agent):
-    r = chat(client, new_thread(client), "Hello")
+def test_send_streams_ndjson(client, agent):
+    r = send(client, new_thread(client), "Hello")
 
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/x-ndjson")
 
 
-def test_chat_one_valid_json_object_per_line(client, agent):
-    r = chat(client, new_thread(client), "Hello")
+def test_send_one_valid_json_object_per_line(client, agent):
+    r = send(client, new_thread(client), "Hello")
 
     # Newlines inside the data (the thinking event) must be escaped,
     # not split across lines.
@@ -142,19 +143,19 @@ def test_chat_one_valid_json_object_per_line(client, agent):
     assert [json.loads(line) for line in r.text.splitlines()] == EVENTS
 
 
-# --- chat: history and saving ---
+# --- sending a prompt: history and saving ---
 
 
 def test_first_message_reaches_agent_on_its_own(client, agent):
-    chat(client, new_thread(client), "Hello")
+    send(client, new_thread(client), "Hello")
 
     assert agent.seen == [[{"role": "user", "content": "Hello"}]]
 
 
-def test_chat_saves_user_message_and_agent_reply(client, agent):
+def test_send_saves_user_message_and_agent_reply(client, agent):
     thread_id = new_thread(client)
 
-    chat(client, thread_id, "Hello")
+    send(client, thread_id, "Hello")
 
     assert client.get(f"/threads/{thread_id}/messages").json() == [
         {"role": "user", "content": "Hello"},
@@ -165,8 +166,8 @@ def test_chat_saves_user_message_and_agent_reply(client, agent):
 def test_second_message_sees_the_first_in_order(client, agent):
     thread_id = new_thread(client)
 
-    chat(client, thread_id, "First")
-    chat(client, thread_id, "Second")
+    send(client, thread_id, "First")
+    send(client, thread_id, "Second")
 
     # history first, newest message last
     assert agent.seen[1] == [
@@ -179,8 +180,8 @@ def test_second_message_sees_the_first_in_order(client, agent):
 def test_history_is_not_saved_twice(client, agent):
     thread_id = new_thread(client)
 
-    chat(client, thread_id, "First")
-    chat(client, thread_id, "Second")
+    send(client, thread_id, "First")
+    send(client, thread_id, "Second")
 
     assert len(client.get(f"/threads/{thread_id}/messages").json()) == 4
 
@@ -188,16 +189,16 @@ def test_history_is_not_saved_twice(client, agent):
 def test_threads_do_not_share_history(client, agent):
     a, b = new_thread(client), new_thread(client)
 
-    chat(client, a, "For A")
-    chat(client, b, "For B")
+    send(client, a, "For A")
+    send(client, b, "For B")
 
     assert agent.seen[1] == [{"role": "user", "content": "For B"}]
 
 
-def test_chatting_moves_thread_to_top_of_list(client, agent):
+def test_sending_moves_thread_to_top_of_list(client, agent):
     old, new = new_thread(client), new_thread(client)
 
-    chat(client, old, "Bump")
+    send(client, old, "Bump")
 
     assert [t["id"] for t in client.get("/threads").json()] == [old, new]
 
@@ -214,7 +215,7 @@ def test_ollama_failure_mid_stream_sends_error_event(client, monkeypatch):
 
     monkeypatch.setattr(main, "run_agent", broken_agent)
 
-    r = chat(client, new_thread(client), "Hello")
+    r = send(client, new_thread(client), "Hello")
 
     events = [json.loads(line) for line in r.text.splitlines()]
     assert events[0] == {"type": "thinking", "data": "Hmm"}
@@ -233,7 +234,7 @@ def test_failed_turn_is_not_saved(client, monkeypatch):
     monkeypatch.setattr(main, "run_agent", broken_agent)
     thread_id = new_thread(client)
 
-    chat(client, thread_id, "Hello")
+    send(client, thread_id, "Hello")
 
     assert client.get(f"/threads/{thread_id}/messages").json() == []
 
@@ -303,7 +304,7 @@ def titler(monkeypatch):
 def test_first_turn_gets_a_title(client, agent, titler):
     thread_id = new_thread(client)
 
-    chat(client, thread_id, "Hello")
+    send(client, thread_id, "Hello")
 
     assert titler == ["Hello"]  # titled from the user's message
     [thread] = client.get("/threads").json()
@@ -311,7 +312,7 @@ def test_first_turn_gets_a_title(client, agent, titler):
 
 
 def test_title_event_is_the_last_line(client, agent, titler):
-    r = chat(client, new_thread(client), "Hello")
+    r = send(client, new_thread(client), "Hello")
 
     assert r.text.endswith("\n")
     events = [json.loads(line) for line in r.text.splitlines()]
@@ -321,8 +322,8 @@ def test_title_event_is_the_last_line(client, agent, titler):
 def test_later_turns_are_not_retitled(client, agent, titler):
     thread_id = new_thread(client)
 
-    chat(client, thread_id, "Hello")
-    r = chat(client, thread_id, "Again")
+    send(client, thread_id, "Hello")
+    r = send(client, thread_id, "Again")
 
     assert titler == ["Hello"]  # only asked once
     assert all(json.loads(line)["type"] != "title" for line in r.text.splitlines())
@@ -337,7 +338,7 @@ def test_titling_failure_is_quiet(client, agent, monkeypatch):
     monkeypatch.setattr(main, "generate_title", broken)
     thread_id = new_thread(client)
 
-    r = chat(client, thread_id, "Hello")
+    r = send(client, thread_id, "Hello")
 
     events = [json.loads(line) for line in r.text.splitlines()]
     assert all(e["type"] not in ("title", "error") for e in events)
@@ -352,6 +353,6 @@ def test_empty_title_is_not_saved(client, agent, monkeypatch):
     monkeypatch.setattr(main, "generate_title", lambda model, message: "")
     thread_id = new_thread(client)
 
-    r = chat(client, thread_id, "Hello")
+    r = send(client, thread_id, "Hello")
 
     assert all(json.loads(line)["type"] != "title" for line in r.text.splitlines())

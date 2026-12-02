@@ -261,9 +261,7 @@ def test_two_tool_calls_in_one_turn():
     )
     messages = [{"role": "user", "content": "Time and weather?"}]
 
-    with patch(
-        "fido.agent.execute_tool", side_effect=["04:14", "rain"]
-    ) as mock_exec:
+    with patch("fido.agent.execute_tool", side_effect=["04:14", "rain"]) as mock_exec:
         run(fake, messages)
 
     # one assistant message carrying both calls, then one tool message per call, in order
@@ -385,9 +383,7 @@ def test_one_failing_tool_does_not_stop_the_others():
     )
     messages = [{"role": "user", "content": "Go"}]
 
-    with patch(
-        "fido.agent.execute_tool", side_effect=[ValueError("nope"), "04:14"]
-    ):
+    with patch("fido.agent.execute_tool", side_effect=[ValueError("nope"), "04:14"]):
         events = run(fake, messages)
 
     results = {
@@ -414,19 +410,21 @@ def test_real_unknown_tool_goes_through_execute_tool():
     assert "definitely_not_a_tool" in result["result"]
 
 
-# --- turn limit ---
+# --- model call limit ---
 
 
-def test_stops_with_error_event_after_max_turns():
-    from fido.agent import MAX_TURNS
+def test_stops_with_error_event_after_max_model_calls():
+    from fido.agent import MAX_MODEL_CALLS
 
     # a model that asks for a tool every single time
-    fake = FakeModel(*[[tool_call("current_time"), DONE] for _ in range(MAX_TURNS)])
+    fake = FakeModel(
+        *[[tool_call("current_time"), DONE] for _ in range(MAX_MODEL_CALLS)]
+    )
 
     with patch("fido.agent.execute_tool", return_value="t"):
         events = run(fake, [{"role": "user", "content": "Loop forever"}])
 
-    assert len(fake.seen) == MAX_TURNS  # never asks a sixth time (FakeModel would fail)
+    assert len(fake.seen) == MAX_MODEL_CALLS  # never asks again (FakeModel would fail)
     assert events[-1]["type"] == "error"
     assert [e["type"] for e in events].count("error") == 1
 

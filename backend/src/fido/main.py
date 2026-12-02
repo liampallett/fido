@@ -1,4 +1,4 @@
-"""FastAPI app: thread management endpoints and the streaming chat endpoint.
+"""FastAPI app: thread endpoints, including streaming a reply to a prompt.
 
 Run with: uv run uvicorn fido.main:app --reload
 """
@@ -30,12 +30,11 @@ async def lifespan(_fast_api_app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-class ChatRequest(BaseModel):
-    """Body of a ``POST /chat`` request."""
+class PromptRequest(BaseModel):
+    """Body of a ``POST /threads/{thread_id}/messages`` request."""
 
     model: str
-    message: str
-    thread_id: str
+    prompt: str
 
 
 class ThreadPatch(BaseModel):
@@ -54,26 +53,26 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/chat")
-def chat(request: ChatRequest):
-    """Send a message to a thread and stream the agent's reply as NDJSON.
+@app.post("/threads/{thread_id}/messages")
+def send_prompt(thread_id: str, request: PromptRequest):
+    """Send a prompt to a thread and stream the agent's reply as NDJSON.
 
-    The thread's history is loaded, the new message appended, and the agent's
-    events streamed back one JSON object per line. Once the stream ends, the
-    new message and everything the agent added are saved to the thread.
+    The thread's history is loaded, the prompt appended as a user message, and
+    the agent's events streamed back one JSON object per line. Once the stream
+    ends, the prompt and everything the agent added are saved to the thread.
 
     Raises:
         HTTPException: 404 if the thread doesn't exist.
     """
-    if not db.thread_exists(DB_PATH, request.thread_id):
+    if not db.thread_exists(DB_PATH, thread_id):
         raise HTTPException(status_code=404, detail="Thread not found")
 
-    messages = db.get_messages(DB_PATH, request.thread_id)
+    messages = db.get_messages(DB_PATH, thread_id)
     start = len(messages)
-    messages.append({"role": "user", "content": request.message})
+    messages.append({"role": "user", "content": request.prompt})
 
     return StreamingResponse(
-        _stream_turn(request.model, messages, request.thread_id, start),
+        _stream_turn(request.model, messages, thread_id, start),
         media_type="application/x-ndjson",
     )
 
@@ -86,7 +85,7 @@ def _stream_turn(
     Saving happens after the last event, so if the client disconnects
     mid-stream, nothing from this turn is saved. If Ollama fails partway
     through, an ``error`` event is sent instead and nothing is saved, so the
-    thread is left as it was and the message can simply be sent again.
+    thread is left as it was and the prompt can simply be sent again.
 
     After a thread's first turn, the model is asked for a title, which is
     saved and sent as a final ``title`` event. Titling failures are ignored:
@@ -94,7 +93,7 @@ def _stream_turn(
 
     Args:
         model: Name of the Ollama model to use.
-        messages: The thread's history plus the new user message.
+        messages: The thread's history plus the new prompt.
         thread_id: Thread to save the new messages to.
         start: Index in ``messages`` where this turn's messages begin.
 

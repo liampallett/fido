@@ -139,13 +139,13 @@ struct ContentView: View {
         selectedThreadMessageHistory.append(Message(role: "assistant", content: "", toolName: nil))
         
         do {
-            var request = URLRequest(url: URL(string: "http://127.0.0.1:8000/chat")!)
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:8000/threads/\(selectedThreadID)/messages")!)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             
             let encoder = JSONEncoder()
             encoder.keyEncodingStrategy = .convertToSnakeCase
-            request.httpBody = try encoder.encode(ChatRequestBody(model: selectedModel, message: replyDraft, threadId: selectedThreadID))
+            request.httpBody = try encoder.encode(PromptRequest(model: selectedModel, prompt: replyDraft))
             
             replyDraft = ""
             
