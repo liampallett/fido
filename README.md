@@ -216,9 +216,9 @@ backend/                   # Python backend (FastAPI + Ollama), managed with uv
 └── tests/                 # one test file per module; Ollama is mocked, databases are temporary
 app/Fido/Fido/              # SwiftUI macOS app
 ├── FidoApp.swift
-├── API/                   # talking to the backend: wire shapes (Message, StreamEvent, requests)
-├── Models/                # the app's own concepts: ThreadSummary, Turn and Step
-└── Views/                 # ContentView, ThreadView
+├── API/                   # BackendClient (every HTTP call) and wire shapes (Message, StreamEvent, requests)
+├── Models/                # FidoStore (all app state), ThreadSummary, Turn and Step
+└── Views/                 # ContentView, SidebarView, ThreadView, ComposerView
 ```
 
 # Future Improvements

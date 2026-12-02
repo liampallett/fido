@@ -51,13 +51,17 @@ If a name here and a name in the code disagree, the code is wrong.
 app/Fido/Fido/
 ├── FidoApp.swift
 ├── API/        talking to the backend: wire shapes and the calls
-├── Models/     the app's own concepts, built from what the API returns
-└── Views/      what you see
+├── Models/     the app's own concepts and state (FidoStore, ThreadSummary, Turn)
+└── Views/      what you see (ContentView, SidebarView, ThreadView, ComposerView)
 ```
 
 `API/` is what the backend says, `Models/` is how the app thinks about it,
 `Views/` is what's drawn. Raw `Message`s come in through `API/`;
 `groupIntoTurns` in `Models/` turns them into `Turn`s for the views.
 
-A small type used by only one file (e.g. `ConnectionState`) lives in that
-file rather than getting its own.
+A small type that belongs to one main type lives in that type's file rather
+than getting its own (e.g. `ConnectionState` lives in `FidoStore.swift`).
+
+`FidoStore` (in `Models/`) owns all the app's state and the functions that
+change it. `BackendClient` (in `API/`) does every HTTP call and holds no
+state. Views only draw and call the store.
