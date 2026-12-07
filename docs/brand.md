@@ -16,6 +16,11 @@ A private AI assistant for the Mac. Fido runs local models through Ollama, with 
 
 **The promise, worded precisely:** the model runs on your machine, and your conversations and memory never leave it. Fido only goes online when a tool you asked for needs to.
 
+## Handles and domains
+
+- Domain: **askfido.app** (registered December 2026, renews each December). There's no site yet.
+- Instagram: **@askfido**
+
 ## Voice
 
 Fido is a co-worker, half librarian and half tutor. It's plain, capable, quiet and honest, and it never sounds corporate, bloated or like big-AI marketing. It's British English throughout.
