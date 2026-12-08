@@ -19,6 +19,19 @@ struct ToolResult: Decodable {
     let success: Bool
 }
 
+struct Metrics: Decodable {
+    let model: String?
+    let doneReason: String?
+    let promptEvalCount: Int?
+    let evalCount: Int?
+    
+    // nanoseconds
+    let totalDuration: Int?
+    let loadDuration: Int?
+    let promptEvalDuration: Int?
+    let evalDuration: Int?
+}
+
 /// One line of the NDJSON stream the backend sends while a turn runs.
 enum StreamEvent: Decodable {
     case thinking(String)
@@ -27,7 +40,7 @@ enum StreamEvent: Decodable {
     case error(String)
     case toolCall(ToolCall)
     case toolResult(ToolResult)
-    case done
+    case done(Metrics)
     case unknown
     
     enum CodingKeys: String, CodingKey {
@@ -58,7 +71,7 @@ enum StreamEvent: Decodable {
             self = .toolResult(try container.decode(ToolResult.self, forKey: .data))
             
         case "done":
-            self = .done
+            self = .done(try container.decode(Metrics.self, forKey: .data))
             
         default:
             self = .unknown

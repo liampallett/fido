@@ -166,6 +166,8 @@ final class FidoStore {
             // the backend's next model call becomes a new assistant message
             messages.append(Message(role: "tool", content: result.result, toolName: result.name))
             messages.append(Message(role: "assistant", content: "", toolName: nil))
+        case .done(let metrics):
+            messages[last].metrics = metrics
         default:
             break
         }

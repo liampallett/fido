@@ -14,6 +14,7 @@ struct Message: Decodable, Identifiable {
     var thinking: String = ""
     let toolName: String?
     var toolCalls: [ToolCall] = []
+    var metrics: Metrics?
     
     enum CodingKeys: String, CodingKey {
         case role
@@ -21,6 +22,7 @@ struct Message: Decodable, Identifiable {
         case thinking
         case toolName
         case toolCalls
+        case metrics
     }
 
     /// Ollama's saved shape for a tool call: `{"id": ..., "function": {"name": ...}}`.
@@ -44,5 +46,6 @@ extension Message {
         toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
         let stored = try container.decodeIfPresent([StoredToolCall].self, forKey: .toolCalls) ?? []
         toolCalls = stored.map { ToolCall(id: $0.id, name: $0.function.name) }
+        metrics = try container.decodeIfPresent(Metrics.self, forKey: .metrics)
     }
 }
