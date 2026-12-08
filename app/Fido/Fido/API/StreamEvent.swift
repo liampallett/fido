@@ -19,6 +19,9 @@ struct ToolResult: Decodable {
     let success: Bool
 }
 
+/// Timings and token counts for one model call, from its `done` event. Every
+/// field is optional because Ollama leaves some out (e.g. `loadDuration` when
+/// the model was already loaded).
 struct Metrics: Decodable {
     let model: String?
     let doneReason: String?

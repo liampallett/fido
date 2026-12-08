@@ -23,7 +23,7 @@ struct ThreadView: View {
                             .foregroundStyle(.secondary)
                         StructuredText(markdown: turn.prompt)
                             .textual.textSelection(.enabled)
-
+                        
                         // hide the label until the model has produced something
                         if !turn.steps.isEmpty || !turn.reply.isEmpty {
                             Text("Assistant")
@@ -56,9 +56,20 @@ struct ThreadView: View {
                             .foregroundStyle(.secondary)
                             .padding(.bottom, 8)
                         }
-
+                        
                         StructuredText(markdown: turn.reply)
                             .textual.textSelection(.enabled)
+                        
+                        let turnStats = stats(for: turn)
+                        if !turnStats.isEmpty {
+                            HStack(spacing: 12) {
+                                ForEach(turnStats, id: \.value) { stat in
+                                    Text(stat.value).help(stat.explanation)
+                                }
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -66,4 +77,41 @@ struct ThreadView: View {
         }
         .defaultScrollAnchor(.bottom)
     }
+}
+
+private struct Stat {
+    let value: String
+    let explanation: String
+}
+
+private func stats(for turn: Turn) -> [Stat] {
+    var stats: [Stat] = []
+    if let model = turn.model {
+        stats.append(Stat(
+            value: model,
+            explanation: "The model that wrote this reply."
+        ))
+    }
+    if turn.totalDuration > 0 {
+        let duration = Double(turn.totalDuration) / 1_000_000_000
+        stats.append(Stat(
+            value: String(format: "%.1fs", duration),
+            explanation: "Total duration for this reply, including initial model loading."
+        ))
+    }
+    if turn.outputTokens > 0 {
+        let tokens = turn.outputTokens
+        stats.append(Stat(
+            value: "\(tokens) tok",
+            explanation: "Total generated tokens for this turn."
+        ))
+        
+    }
+    if let tokensPerSecond = turn.tokensPerSecond {
+        stats.append(Stat(
+            value: "\(Int(tokensPerSecond)) tok/s",
+            explanation: "Tokens generated per second."
+        ))
+    }
+    return stats
 }
