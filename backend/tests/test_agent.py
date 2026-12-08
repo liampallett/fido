@@ -7,7 +7,14 @@ import pytest
 from fido.agent import run_agent
 
 MODEL = "gemma4:12b-mlx"
-DONE = {"type": "done", "data": {"done_reason": "stop"}}
+# A bare end-of-call event. Its data is empty, so run_agent saves no metrics
+# and most tests can compare messages exactly; the metrics tests use done().
+DONE = {"type": "done", "data": {}}
+METRICS = {"model": MODEL, "done_reason": "stop", "eval_count": 36}
+
+
+def done(**metrics) -> dict:
+    return {"type": "done", "data": metrics}
 
 
 def text(s: str) -> dict:
@@ -157,6 +164,74 @@ def test_stripping_thinking_does_not_remove_it_from_the_conversation():
     run(fake, messages)
 
     assert messages[1]["thinking"] == "Be friendly."
+
+
+# --- metrics ---
+
+
+def test_metrics_are_saved_on_the_assistant_message():
+    fake = FakeModel([text("Hi"), done(**METRICS)])
+    messages = [{"role": "user", "content": "Hi"}]
+
+    run(fake, messages)
+
+    assert messages[-1] == {"role": "assistant", "content": "Hi", "metrics": METRICS}
+
+
+def test_each_model_call_keeps_its_own_metrics():
+    fake = FakeModel(
+        [tool_call("current_time"), done(model=MODEL, eval_count=5)],
+        [text("04:14."), done(model=MODEL, eval_count=7)],
+    )
+    messages = [{"role": "user", "content": "Time?"}]
+
+    with patch("fido.agent.execute_tool", return_value="t"):
+        run(fake, messages)
+
+    assistants = [m for m in messages if m["role"] == "assistant"]
+    assert [a["metrics"]["eval_count"] for a in assistants] == [5, 7]
+
+
+def test_no_metrics_key_without_a_done_event():
+    # e.g. the stream ended early: nothing to record, so no empty key either
+    fake = FakeModel([text("Hi")])
+    messages = [{"role": "user", "content": "Hi"}]
+
+    run(fake, messages)
+
+    assert "metrics" not in messages[-1]
+
+
+def test_metrics_are_not_sent_back_to_the_model():
+    fake = FakeModel(
+        [tool_call("current_time"), done(**METRICS)],
+        [text("04:14."), done(**METRICS)],
+    )
+    history = [
+        {"role": "user", "content": "Hi"},
+        {"role": "assistant", "content": "Hello!", "metrics": METRICS},
+        {"role": "user", "content": "Time?"},
+    ]
+
+    with patch("fido.agent.execute_tool", return_value="t"):
+        run(fake, history)
+
+    # neither stored metrics nor this turn's earlier call's metrics reach the model
+    for call in fake.seen:
+        assert all("metrics" not in m for m in call)
+
+
+def test_stripping_metrics_does_not_remove_them_from_the_conversation():
+    fake = FakeModel([text("Sure."), DONE])
+    messages = [
+        {"role": "user", "content": "Hi"},
+        {"role": "assistant", "content": "Hello!", "metrics": METRICS},
+        {"role": "user", "content": "Again?"},
+    ]
+
+    run(fake, messages)
+
+    assert messages[1]["metrics"] == METRICS
 
 
 # --- one tool round trip ---

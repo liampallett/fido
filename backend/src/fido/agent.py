@@ -8,16 +8,18 @@ from fido.ollama_client import stream_chat
 from fido.tools import execute_tool
 
 MAX_MODEL_CALLS = 5  # most model calls one turn may make before giving up
+LOCAL_FIELDS = {"thinking", "metrics"}  # saved with messages, never sent to the model
 
 
-def _without_thinking(messages: list[dict]) -> list[dict]:
-    """Return copies of ``messages`` with any ``thinking`` key removed.
+def _for_model(messages: list[dict]) -> list[dict]:
+    """Return copies of ``messages`` ready to send to the model.
 
-    Thinking is saved with each assistant message so the app can show it
-    later, but the model has no use for its old reasoning, so it is left out
-    of what gets sent back. The originals are not modified.
+    Removes the keys in ``LOCAL_FIELDS``. Thinking and metrics are saved with
+    each assistant message so the app can show them later, but they aren't
+    part of Ollama's message format and the model has no use for them, so
+    they're left out of what gets sent back. The originals are not modified.
     """
-    return [{k: v for k, v in m.items() if k != "thinking"} for m in messages]
+    return [{k: v for k, v in m.items() if k not in LOCAL_FIELDS} for m in messages]
 
 
 def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
@@ -28,6 +30,10 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
     added to the conversation, and the model is called again. The loop ends
     when the model replies without calling a tool, or after ``MAX_MODEL_CALLS``
     passes.
+
+    Each assistant message also records the model call's ``thinking`` (if
+    any) and ``metrics`` (from its ``done`` event), so both are saved with the
+    thread. Neither is sent back to the model (see ``_for_model``).
 
     The system prompt is read from ``prompts/system.md`` on every call and
     placed in front of the conversation for each model call, but is never
@@ -56,8 +62,9 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
         thinking = ""
         content = ""
         tool_calls = []
+        result_metrics = None
 
-        for event in stream_chat(model, [system_message, *_without_thinking(messages)]):
+        for event in stream_chat(model, [system_message, *_for_model(messages)]):
             yield event  # pass it straight on: the app keeps streaming
             # then peek at the event's type and note down anything you need
             match event["type"]:
@@ -68,7 +75,7 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
                 case "tool_call":
                     tool_calls.append(event["data"])
                 case "done":
-                    pass
+                    result_metrics = event["data"]
 
         # 1. append the assistant's message (its text + tool calls) to messages
         message: dict = {"role": "assistant", "content": content}
@@ -87,6 +94,9 @@ def run_agent(model: str, messages: list[dict]) -> Iterator[dict]:
 
         if thinking:
             message["thinking"] = thinking
+
+        if result_metrics:
+            message["metrics"] = result_metrics
 
         messages.append(message)
 

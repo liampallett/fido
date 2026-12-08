@@ -193,17 +193,32 @@ def test_tool_call_without_id_gets_none():
 def test_done_chunk_yields_selected_metrics_only():
     events = run_stream([DONE_CHUNK])
 
+    # everything except the chunk's "message" and "done" fields
     assert events == [
         {
             "type": "done",
             "data": {
+                "model": MODEL,
                 "done_reason": "stop",
                 "total_duration": 458613750,
-                "eval_count": 36,
+                "load_duration": 1613125,
                 "prompt_eval_count": 56,
+                "prompt_eval_duration": 92917,
+                "eval_count": 36,
+                "eval_duration": 455230042,
             },
         }
     ]
+
+
+def test_done_chunk_skips_metrics_ollama_left_out():
+    # e.g. no load_duration when the model was already loaded
+    chunk = {k: v for k, v in DONE_CHUNK.items() if k != "load_duration"}
+
+    [event] = run_stream([chunk])
+
+    assert "load_duration" not in event["data"]
+    assert event["data"]["eval_count"] == 36
 
 
 def test_realistic_tool_call_turn():

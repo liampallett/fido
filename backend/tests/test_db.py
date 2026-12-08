@@ -1,6 +1,10 @@
+import sqlite3
+
 import pytest
 
 from fido import db
+
+METRICS = {"model": "gemma4:12b-mlx", "eval_count": 36, "eval_duration": 455230042}
 
 ROUND_TRIP = [
     {"role": "user", "content": "What time is it?"},
@@ -11,13 +15,14 @@ ROUND_TRIP = [
         "tool_calls": [
             {"id": "call_abc", "function": {"name": "current_time", "arguments": {}}}
         ],
+        "metrics": METRICS,
     },
     {
         "role": "tool",
         "content": "2026-11-23T06:23:00+00:00",
         "tool_name": "current_time",
     },
-    {"role": "assistant", "content": "It's 06:23 UTC."},
+    {"role": "assistant", "content": "It's 06:23 UTC.", "metrics": METRICS},
 ]
 
 
@@ -139,6 +144,54 @@ def test_empty_thinking_is_left_out(path):
     )
 
     assert "thinking" not in db.get_messages(path, thread)[0]
+
+
+def test_metrics_come_back_as_a_dict_not_a_string(path):
+    thread = db.create_thread(path)
+    db.add_messages(
+        path, thread, [{"role": "assistant", "content": "Hi", "metrics": METRICS}]
+    )
+
+    assert db.get_messages(path, thread)[0]["metrics"] == METRICS
+
+
+def test_init_db_adds_metrics_to_an_old_database(tmp_path):
+    # A database from before metrics existed, with a message already in it.
+    p = tmp_path / "old.db"
+    conn = sqlite3.connect(p)
+    with conn:
+        conn.execute(
+            "CREATE TABLE threads (id TEXT PRIMARY KEY, title TEXT, "
+            "created_at TEXT, updated_at TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE, "
+            "role TEXT NOT NULL, content TEXT, thinking TEXT, tool_calls TEXT, "
+            "tool_name TEXT, created_at TEXT)"
+        )
+        conn.execute("INSERT INTO threads VALUES ('t', '', '', '')")
+        conn.execute(
+            "INSERT INTO messages (thread_id, role, content) VALUES ('t', 'user', 'Hi')"
+        )
+    conn.close()
+
+    db.init_db(p)
+
+    # the old message still loads (with no metrics), and new ones can have them
+    assert db.get_messages(p, "t") == [{"role": "user", "content": "Hi"}]
+    db.add_messages(
+        p, "t", [{"role": "assistant", "content": "Hey", "metrics": METRICS}]
+    )
+    assert db.get_messages(p, "t")[-1]["metrics"] == METRICS
+
+
+def test_migration_is_safe_to_run_twice(path):
+    db.init_db(path)  # the fixture already ran it once; this must not fail
+
+    thread = db.create_thread(path)
+    db.add_messages(path, thread, [{"role": "user", "content": "Hi"}])
+    assert len(db.get_messages(path, thread)) == 1
 
 
 def test_messages_keep_their_order_across_several_saves(path):

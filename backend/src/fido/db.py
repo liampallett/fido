@@ -31,7 +31,9 @@ def _connect(path: Path) -> sqlite3.Connection:
 def init_db(path: Path) -> None:
     """Create the ``threads`` and ``messages`` tables if they don't exist.
 
-    Safe to call on every startup.
+    Also adds any columns that newer versions of Fido need to a database
+    created by an older one (currently ``messages.metrics``), so existing
+    threads keep working. Safe to call on every startup.
     """
     conn = _connect(path)
     with conn:
@@ -53,9 +55,15 @@ def init_db(path: Path) -> None:
             thinking TEXT,
             tool_calls TEXT,
             tool_name TEXT,
-            created_at TEXT
+            created_at TEXT,
+            metrics TEXT
         );
         """)
+
+        # Migrations: add columns that databases from older versions lack.
+        columns = [row["name"] for row in conn.execute("PRAGMA table_info(messages)")]
+        if "metrics" not in columns:
+            conn.execute("ALTER TABLE messages ADD COLUMN metrics TEXT")
 
 
 def thread_exists(path: Path, thread_id: str) -> bool:
@@ -105,9 +113,11 @@ def get_messages(path: Path, thread_id: str) -> list[dict]:
     """Return a thread's messages, oldest first, in Ollama's message format.
 
     Every message has ``role`` and ``content`` (never ``None``). Assistant
-    messages also have ``thinking`` if the model thought before replying, and
-    ``tool_calls`` if it called tools; tool results have ``tool_name``. These
-    keys are left out entirely when they don't apply.
+    messages also have ``thinking`` if the model thought before replying,
+    ``tool_calls`` if it called tools, and ``metrics`` (a dict) for the model
+    call that produced them; tool results have ``tool_name``. These keys are
+    left out entirely when they don't apply, e.g. ``metrics`` on messages
+    saved before Fido recorded them.
 
     Returns an empty list for a thread with no messages or an unknown ID.
     """
@@ -116,7 +126,7 @@ def get_messages(path: Path, thread_id: str) -> list[dict]:
         messages = []
         cur = conn.execute(
             """
-        SELECT role, content, thinking, tool_calls, tool_name
+        SELECT role, content, thinking, tool_calls, tool_name, metrics
         FROM messages
         WHERE thread_id = ?
         ORDER BY id
@@ -132,6 +142,8 @@ def get_messages(path: Path, thread_id: str) -> list[dict]:
                 message["tool_calls"] = json.loads(row["tool_calls"])
             if row["tool_name"]:
                 message["tool_name"] = row["tool_name"]
+            if row["metrics"]:
+                message["metrics"] = json.loads(row["metrics"])
             messages.append(message)
         return messages
 
@@ -159,13 +171,16 @@ def add_messages(path: Path, thread_id: str, messages: list[dict]) -> None:
                 else None,
                 message.get("tool_name"),
                 time,
+                json.dumps(message.get("metrics")) if "metrics" in message else None,
             )
             for message in messages
         ]
 
         conn.executemany(
             """
-        INSERT INTO messages (thread_id, role, content, thinking, tool_calls, tool_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO messages
+        (thread_id, role, content, thinking, tool_calls, tool_name, created_at, metrics)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
             list_of_tuples,
         )

@@ -76,8 +76,11 @@ def stream_chat(model: str, messages: list[dict]) -> Iterator[dict]:
     - ``content``: a chunk of the answer (str)
     - ``tool_call``: one requested call, ``{id, name, arguments}``; ``id``
       is ``None`` if Ollama didn't send one
-    - ``done``: metrics for the call, ``{done_reason, total_duration,
-      eval_count, prompt_eval_count}``; ``total_duration`` is in nanoseconds
+    - ``done``: metrics for the call, any of ``{model, done_reason,
+      total_duration, load_duration, prompt_eval_count, prompt_eval_duration,
+      eval_count, eval_duration}`` that Ollama sent (it leaves some out, e.g.
+      ``load_duration`` when the model was already loaded). Durations are in
+      nanoseconds
 
     Nothing happens until the generator is iterated, including connection
     errors.
@@ -131,10 +134,15 @@ def stream_chat(model: str, messages: list[dict]) -> Iterator[dict]:
                 metrics = {
                     key: chunk[key]
                     for key in (
+                        "model",
                         "done_reason",
                         "total_duration",
-                        "eval_count",
+                        "load_duration",
                         "prompt_eval_count",
+                        "prompt_eval_duration",
+                        "eval_count",
+                        "eval_duration",
                     )
+                    if key in chunk
                 }
                 yield {"type": "done", "data": metrics}
