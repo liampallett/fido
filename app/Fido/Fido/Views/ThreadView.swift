@@ -5,6 +5,7 @@
 //  Created by Liam Pallett on 2026-11-23.
 //
 
+import AppKit
 import Foundation
 import SwiftUI
 import Textual
@@ -12,6 +13,7 @@ import Textual
 /// The selected thread's turns: prompt, activity block, reply.
 struct ThreadView: View {
     let messages: [Message]
+    @State private var copiedTurnID: UUID?
     
     var body: some View {
         ScrollView {
@@ -60,11 +62,28 @@ struct ThreadView: View {
                         StructuredText(markdown: turn.reply)
                             .textual.textSelection(.enabled)
                         
-                        let turnStats = stats(for: turn)
-                        if !turnStats.isEmpty {
-                            HStack(spacing: 12) {
-                                ForEach(turnStats, id: \.value) { stat in
-                                    Text(stat.value).help(stat.explanation)
+                        if !turn.reply.isEmpty {
+                            HStack {
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(turn.reply, forType: .string)
+                                    copiedTurnID = turn.id
+                                } label: {
+                                    Image(systemName: copiedTurnID == turn.id ? "checkmark" : "doc.on.doc")
+                                }
+                                .buttonStyle(.borderless)   // no button chrome: just the icon
+                                .help("Copy reply")
+                                .onHover { hovering in
+                                    if !hovering && copiedTurnID == turn.id { copiedTurnID = nil }
+                                }
+                                
+                                let turnStats = stats(for: turn)
+                                if !turnStats.isEmpty {
+                                    HStack(spacing: 12) {
+                                        ForEach(turnStats, id: \.value) { stat in
+                                            Text(stat.value).help(stat.explanation)
+                                        }
+                                    }
                                 }
                             }
                             .font(.caption)
