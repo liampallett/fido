@@ -12,6 +12,15 @@ separate track and can wait until the app is feature-complete.
 - [x] Activity block: thinking and tool calls (with results) grouped per turn,
       collapsible, identical live and from history
 
+## ISSUES BIG ISSUES
+
+- It looks like `qwen4:35b-a3b-nvfp4` is hallucinating for thread titles. When
+  asked to "Say hello to Chris.", it generated the title, "One Planet LA
+  is for the 5 million Angelenos who don't own a car. They deserve the same
+  access to parks, shops, and services. Let's invest in public transit because
+  everyone should have a way to get around". Is qwen ignoring the system prompt?
+  Do we hard-code the model to `gemma4:12b-mlx` which seems to be better?
+
 ## 1. The Great Renaming (done)
 
 One vocabulary across backend, app and docs, written up in `docs/glossary.md`.
@@ -34,17 +43,17 @@ well, noted where they do; do that alongside the feature rather than later.
       counts) are saved on its assistant message (`metrics` column, migrated
       into old databases) and shown under each reply as model · time ·
       tokens · tok/s, with a hover explanation on each.
-    - [ ] **Richer tooltips:** time split into loading / reading the prompt /
+  - [ ] **Richer tooltips:** time split into loading / reading the prompt /
           writing; prompt tokens vs output tokens. Tool results count as
           prompt tokens for the next model call, not output.
 - [ ] **Reply actions,** like Claude's row under each reply.
-    - [x] **Copy** the reply, with a tick until the pointer leaves.
-    - [ ] **Retry** the latest turn: `POST /threads/{id}/retry` with a model
+  - [x] **Copy** the reply, with a tick until the pointer leaves.
+  - [ ] **Retry** the latest turn: `POST /threads/{id}/retry` with a model
           (so you can retry on a different one). The new reply **replaces**
           the old one, and the old one is only deleted once the new one has
           finished (`replace_reply` on `_stream_turn`), so a failed retry
           loses nothing. The title isn't regenerated. Only on the latest turn.
-    - [ ] **Stop** a reply mid-stream. The app cancels its request (the store
+  - [ ] **Stop** a reply mid-stream. The app cancels its request (the store
           owns the running task; Send becomes Stop while streaming), which
           closes the connection to the backend and from there to Ollama, so
           generation actually stops. **The prompt and the partial reply are
@@ -53,29 +62,41 @@ well, noted where they do; do that alongside the feature rather than later.
           FastAPI closes a sync streaming generator on disconnect; if it's
           unreliable, use an explicit `POST /threads/{id}/stop` that sets a
           flag the agent loop checks instead.
-    - Later: keep every version of a retried reply and flip between them
+  - Later: keep every version of a retried reply and flip between them
       (Claude's "< 2/2 >"). Needs the database to group replies per prompt,
       so history becomes a tree rather than a list.
 - [ ] **Context saturation.** An always-visible indicator in the bottom bar
       (a big irk with the Claude app is that it has none). Tokens used come
       from `prompt_eval_count`; the model's context size needs Ollama's
       `/api/show`, so a small backend endpoint.
-    - [ ] **Context window breakdown**, like Claude Code's: how much is system
+  - [ ] **Context window breakdown**, like Claude Code's: how much is system
           prompt vs tool definitions vs history vs the latest message. Ollama
           only reports one total, so per-part numbers would have to be
           estimated (e.g. measure each part separately, or approximate from
           character counts). Possible, but approximate.
 - [ ] **Effort levels.** Ollama's `think` parameter takes levels on some
       models. Needs a field on `PromptRequest` passed through to `stream_chat`,
-      plus a picker in the app.
+      plus a picker in the app. Not all models have thinking levels, and not all
+      models with thinking levels have the same ones, so we need to figure out how
+      this will work in that case.
 - [ ] **Images and other files.** Ollama takes images as base64 on the
       message, so the backend must accept, store and forward them. For
       non-image files (PDFs etc.), first decide what attaching one should
-      actually mean for a local model.
+      actually mean for a local model. Do we give it a PDF skill? Send
+      the attached media to an embedding model? What about video? Audio?
 - [ ] **Voice messages.** Biggest item: needs speech-to-text (Apple's Speech
       framework on-device, or Whisper). A project in itself.
-    - [ ] **Read replies aloud** (text-to-speech), a speaker button in the
+  - [ ] **Read replies aloud** (text-to-speech), a speaker button in the
           reply actions row. Much later; pairs naturally with voice input.
+  - [ ] **Conversation Mode.** Combine real-time audio streaming and
+          TTS. Essentially replaces my `just-talk` project as that was the
+          hallmark feature of that.
+- [ ] Probably remove the structured text requirement and do our own formatting
+      for markdown. This means we can do what Claude does and add a copy button
+      for code blocks. This means we can add a section in the system prompt for
+      to wrap stuff to copy in backticks! Also, syntax highlighting for languages
+      i.e. \```python for Python, or \``` for plain text to copy (e.g. email). Also
+      means we can change how we work the thinking text.
 - [ ] _Probably a million other things. Add them here as they come up._
 
 Before starting this list, decide which of these you'll actually use soon
@@ -162,6 +183,17 @@ What local setups commonly have, roughly in order of usefulness here:
 - **Files:** read, write and search within a folder you've granted.
 - **Shell:** run terminal commands. Powerful, so it most needs approval.
 - **Memory:** save and recall facts about you.
+- **Skills**: Tools for saving, editing and calling skills would be good.
+- **Thread renaming**: tool to rename the thread if I ask.
+- **Instagram MCP**: Stretch goal.
+- **Artefacts**: I use these a lot with Claude, would be nice to have.
+- **ChatGPT Appshots**: `cmd` + `cmd` takes a "appshot" of the currently
+  open app including content not on screen, and pastes into the currently
+  opened chat. Would be lovely to add.
+- **Gmail API??**: Does one exist? If so, start with read-only access on one
+  account.
+- **Calculator**: Might be better?
+- **Computer use????**: This is a long shot, but could be cool to add?
 
 Start with: **web search, YouTube transcripts, clipboard**. Then emails.
 
