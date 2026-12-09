@@ -30,10 +30,32 @@ well, noted where they do; do that alongside the feature rather than later.
       isn't created on the backend (or shown in the sidebar) until the first
       prompt is sent. Pressing ⌘N again while it's still empty just goes back
       to it, so empty "New thread" rows never pile up.
-- [ ] **Analytics display.** The `done` event already streams token counts and
-      timings; the app currently ignores it. Showing it live is app only.
-      Keeping it in history needs a DB column. Add `"model"` to the done
-      metrics so each reply can say which model answered.
+- [x] **Analytics display.** Each model call's metrics (model, timings, token
+      counts) are saved on its assistant message (`metrics` column, migrated
+      into old databases) and shown under each reply as model · time ·
+      tokens · tok/s, with a hover explanation on each.
+    - [ ] **Richer tooltips:** time split into loading / reading the prompt /
+          writing; prompt tokens vs output tokens. Tool results count as
+          prompt tokens for the next model call, not output.
+- [ ] **Reply actions,** like Claude's row under each reply.
+    - [x] **Copy** the reply, with a tick until the pointer leaves.
+    - [ ] **Retry** the latest turn: `POST /threads/{id}/retry` with a model
+          (so you can retry on a different one). The new reply **replaces**
+          the old one, and the old one is only deleted once the new one has
+          finished (`replace_reply` on `_stream_turn`), so a failed retry
+          loses nothing. The title isn't regenerated. Only on the latest turn.
+    - [ ] **Stop** a reply mid-stream. The app cancels its request (the store
+          owns the running task; Send becomes Stop while streaming), which
+          closes the connection to the backend and from there to Ollama, so
+          generation actually stops. **The prompt and the partial reply are
+          kept and saved**, marked as stopped (e.g. `done_reason: "stopped"`),
+          and Retry replaces it like any other reply. First check how promptly
+          FastAPI closes a sync streaming generator on disconnect; if it's
+          unreliable, use an explicit `POST /threads/{id}/stop` that sets a
+          flag the agent loop checks instead.
+    - Later: keep every version of a retried reply and flip between them
+      (Claude's "< 2/2 >"). Needs the database to group replies per prompt,
+      so history becomes a tree rather than a list.
 - [ ] **Context saturation.** An always-visible indicator in the bottom bar
       (a big irk with the Claude app is that it has none). Tokens used come
       from `prompt_eval_count`; the model's context size needs Ollama's
@@ -52,6 +74,8 @@ well, noted where they do; do that alongside the feature rather than later.
       actually mean for a local model.
 - [ ] **Voice messages.** Biggest item: needs speech-to-text (Apple's Speech
       framework on-device, or Whisper). A project in itself.
+    - [ ] **Read replies aloud** (text-to-speech), a speaker button in the
+          reply actions row. Much later; pairs naturally with voice input.
 - [ ] _Probably a million other things. Add them here as they come up._
 
 Before starting this list, decide which of these you'll actually use soon
